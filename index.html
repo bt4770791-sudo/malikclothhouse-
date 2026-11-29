@@ -381,7 +381,8 @@ function subscribeData() {
 async function refresh() { if (isAdminRoute()) return; await loadData(); render(); }
 
 /* ---------- routing ---------- */
-const isAdminRoute = () => location.pathname.replace(/\/+$/, '').endsWith('/admin') || location.hash.startsWith('#/admin');
+const ADMIN_PATH = 'mch-panel-k7x29q';
+const isAdminRoute = () => location.pathname.replace(/\/+$/, '').endsWith('/' + ADMIN_PATH) || location.hash.startsWith('#/' + ADMIN_PATH);
 function parse() {
   const h = location.hash.slice(1) || '/';
   const [path, qs] = h.split('?');
@@ -692,7 +693,7 @@ document.addEventListener('submit', e => {
 });
 
 /* ============================================================
-   ADMIN DASHBOARD (/admin)
+   ADMIN DASHBOARD (/mch-panel-k7x29q)
    ============================================================ */
 const A = { tab: 'overview', orders: [], prods: [], cats: [], user: null, ok: false, denied: false, pimgs: [], loaded: false, newCount: 0 };
 const SEED_CATS = ['Men', 'Women', 'Unstitched Cotton', 'Unstitched Wash and Wear', 'Lawn', 'Linen', 'Winter Collection', 'Summer Collection', 'Ready to Wear', 'New Collections', 'Sale and Offers'];
@@ -748,7 +749,7 @@ function adminRender() {
   }
   const tabs = [['overview', 'Overview'], ['orders', 'Orders'], ['products', 'Products'], ['categories', 'Categories'], ['customers', 'Customers'], ['inventory', 'Inventory'], ['offers', 'Offers'], ['site', 'Website'], ['settings', 'Settings']];
   const pend = ordCount('pending');
-  app.innerHTML = `<div class="ad"><header><div class="wrap in"><div class="logo"><span>MALIK<small>ADMIN</small></span></div><div style="display:flex;gap:8px"><a class="btn ghost sm" href="${location.pathname.replace(/\/admin\/?$/, '/') || '/'}#/" target="_blank" rel="noopener">View store</a><button class="btn ghost sm" data-act="alogout">Sign out</button></div></div></header>
+  app.innerHTML = `<div class="ad"><header><div class="wrap in"><div class="logo"><span>MALIK<small>ADMIN</small></span></div><div style="display:flex;gap:8px"><a class="btn ghost sm" href="${location.pathname.replace(new RegExp('/' + ADMIN_PATH + '/?$'), '/') || '/'}#/" target="_blank" rel="noopener">View store</a><button class="btn ghost sm" data-act="alogout">Sign out</button></div></div></header>
     <div class="tabs">${tabs.map(t => `<button class="tab ${A.tab === t[0] ? 'on' : ''}" data-act="atab" data-t="${t[0]}">${t[1]}${t[0] === 'orders' && pend ? `<b>${pend}</b>` : ''}</button>`).join('')}</div>
     <div class="ap">${adminTab()}</div></div><div id="sheetroot"></div>`;
 }
