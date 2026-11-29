@@ -295,7 +295,9 @@ const CONFIG = {
   SUPABASE_KEY: "sb_publishable_uvfZ6g_8i6BdXQMasUqMYQ_gakYZZaG"
 };
 const CONNECTED = !/PASTE_YOUR/.test(CONFIG.SUPABASE_URL + CONFIG.SUPABASE_KEY);
-const sb = CONNECTED && window.supabase ? window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY) : null;
+/* Admin login lives only in this browser tab (sessionStorage). Closing the tab signs the admin out. */
+try { Object.keys(localStorage).filter(k => /^sb-.*-auth-token/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (e) {}
+const sb = CONNECTED && window.supabase ? window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY, { auth: { storage: window.sessionStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } }) : null;
 
 /* ---------- helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s);
