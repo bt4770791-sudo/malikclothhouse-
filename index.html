@@ -363,6 +363,7 @@ body.t2 .setup{color:#f5f5f5}
 .cs.on{border-color:var(--gold)}.cs:hover{transform:scale(1.1)}
 .cdots{display:flex;gap:5px;margin-top:7px}.cdots i{width:13px;height:13px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(128,128,128,.5)}
 .cdotbig{width:24px;height:24px;border-radius:50%;display:inline-block;flex:none;box-shadow:inset 0 0 0 1px rgba(128,128,128,.55)}
+@media(max-width:600px){.pd .acts .btn{flex:1 1 100%}.pd{padding-bottom:90px}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}.rv{opacity:1;transform:none}.hl>span{transform:none}#intro{display:none}}
 
 /* premium motion */
@@ -427,6 +428,7 @@ const jset = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 const waNum = n => { let d = String(n || '').replace(/\D/g, ''); if (d.startsWith('0')) d = '92' + d.slice(1); return d; };
 const waLink = (n, text) => `https://wa.me/${waNum(n)}?text=${encodeURIComponent(text || '')}`;
 const fmtDate = d => new Date(d).toLocaleString('en-PK', { dateStyle: 'medium', timeStyle: 'short' });
+const csvc = s => { const seen = new Set(); return String(s || '').split(/[,\u060c;\n]+|\s+and\s+|\s*&\s*/i).map(x => x.trim()).filter(x => { const k = x.toLowerCase(); if (!x || seen.has(k)) return false; seen.add(k); return true; }); };
 const csv = s => String(s || '').split(',').map(x => x.trim()).filter(Boolean);
 function toast(msg, err) {
   const t = document.createElement('div'); t.className = 'tt' + (err ? ' err' : ''); t.textContent = msg;
@@ -947,7 +949,7 @@ function productForm(id) {
     <label>Category<select name="category_id"><option value="">No category</option>${catOpt(p.category_id)}</select></label>
     <div class="two"><label>Price (Rs.)<input name="price" type="number" min="0" step="1" required value="${p.price}"></label><label>Sale price (optional)<input name="sale_price" type="number" min="0" step="1" value="${p.sale_price ?? ''}"></label></div>
     <div class="two"><label>Stock quantity<input name="stock" type="number" min="0" step="1" required value="${p.stock}"></label><label>Sizes (comma separated)<input name="sizes" placeholder="S, M, L, XL" value="${esc((p.sizes || []).join(', '))}"></label></div>
-    <label>Colors (comma separated)<input name="colors" placeholder="Black, White" value="${esc((p.colors || []).join(', '))}"></label>
+    <label>Colors (comma separated)<input name="colors" placeholder="Black, White, Navy Blue, Maroon (add as many as you need)" value="${esc((p.colors || []).join(', '))}"></label>
     <div id="cimgs"></div>
     <label>Description<textarea name="description">${esc(p.description || '')}</textarea></label>
     <div><p class="mut" style="font-size:.85rem;margin-bottom:6px">Photos (first photo is the cover)</p><div class="imgs" id="pimgs"></div><input type="file" id="pfile" accept="image/*" multiple style="margin-top:10px"></div>
@@ -958,14 +960,15 @@ function productForm(id) {
 }
 function drawColorImgs() {
   const box = $('#cimgs'); if (!box) return;
-  const el = $('#pf [name=colors]'), cols = el ? csv(el.value) : [];
+  const el = $('#pf [name=colors]'), cols = el ? csvc(el.value) : [];
   box.innerHTML = cols.length ? `<p class="mut" style="font-size:.85rem;margin:2px 0 8px">Photos for each color. Customers see these when they choose the color.</p>` + cols.map(c => `<div class="box" style="padding:12px;margin-bottom:10px"><div style="display:flex;align-items:center;gap:10px"><i class="cdotbig" style="${dotStyle(A.chex[c] || guessHex(c))}"></i><b>${esc(c)}</b><input type="color" data-chex="${esc(c)}" value="${esc(A.chex[c] || guessHex(c) || '#888888')}" title="Change color" style="width:42px;height:28px;padding:0;border:0;background:none;margin-left:auto"></div><div class="imgs" style="margin:8px 0">${(A.cimgs[c] || []).map((u, i) => `<div><img src="${esc(u)}" alt=""><button type="button" data-act="cimgdel" data-c="${esc(c)}" data-i="${i}" aria-label="Remove photo">&times;</button></div>`).join('')}</div><input type="file" accept="image/*" multiple data-cfile="${esc(c)}"></div>`).join('') : '';
 }
 document.addEventListener('input', e => { const c = e.target.dataset && e.target.dataset.chex; if (c) { A.chex[c] = e.target.value; const d = e.target.parentElement.querySelector('.cdotbig'); if (d) d.style.background = e.target.value; } });
-let cT; document.addEventListener('input', e => { if (e.target.name === 'colors' && e.target.closest && e.target.closest('#pf')) { clearTimeout(cT); cT = setTimeout(drawColorImgs, 300); } });
+let cT; document.addEventListener('input', e => { if (e.target.name === 'colors' && e.target.closest && e.target.closest('#pf')) { clearTimeout(cT); cT = setTimeout(() => { drawColorImgs(); drawImgs(); }, 300); } });
 function drawImgs() {
   const el = $('#pimgs'); if (!el) return;
-  el.innerHTML = A.pimgs.map((u, i) => `<div><img src="${esc(u)}" alt=""><button type="button" data-act="pimgdel" data-i="${i}" aria-label="Remove photo">&times;</button>${i === 0 ? '<span class="cv">Cover</span>' : `<button type="button" data-act="pimgcv" data-i="${i}" style="top:auto;bottom:-6px;right:auto;left:-6px;background:var(--gold);color:#111;width:auto;padding:0 6px;border-radius:99px;font-size:.62rem">Cover</button>`}</div>`).join('');
+  const ce = $('#pf [name=colors]'), mcols = ce ? csvc(ce.value) : [];
+  el.innerHTML = A.pimgs.map((u, i) => `<div><img src="${esc(u)}" alt=""><button type="button" data-act="pimgdel" data-i="${i}" aria-label="Remove photo">&times;</button>${i === 0 ? '<span class="cv">Cover</span>' : `<button type="button" data-act="pimgcv" data-i="${i}" style="top:auto;bottom:-6px;right:auto;left:-6px;background:var(--gold);color:#111;width:auto;padding:0 6px;border-radius:99px;font-size:.62rem">Cover</button>`}${mcols.length ? `<select data-mvc="${i}" style="width:78px;padding:4px;font-size:.7rem;margin-top:4px"><option value="">Move to...</option>${mcols.map(c => `<option>${esc(c)}</option>`).join('')}</select>` : ''}</div>`).join('');
 }
 function compress(file, max = 1400) {
   return new Promise((res, rej) => {
@@ -1059,10 +1062,10 @@ async function adminSubmit(id, form) {
   }
   if (id === 'pf') {
     const btn = $('#psave'); btn.disabled = true; btn.textContent = 'Saving...';
-    const row = { name: f.get('name').trim(), category_id: f.get('category_id') || null, price: Number(f.get('price')), sale_price: f.get('sale_price') ? Number(f.get('sale_price')) : null, stock: Number(f.get('stock')), sizes: csv(f.get('sizes')), colors: csv(f.get('colors')), description: f.get('description'), images: A.pimgs, color_hex: Object.fromEntries(csv(f.get('colors')).map(c => [c, A.chex[c] || guessHex(c)]).filter(([, v]) => v)), color_images: Object.fromEntries(csv(f.get('colors')).map(c => [c, A.cimgs[c] || []]).filter(([, v]) => v.length)), active: !!f.get('active'), featured: !!f.get('featured'), is_new: !!f.get('is_new'), best_seller: !!f.get('best_seller') };
+    const row = { name: f.get('name').trim(), category_id: f.get('category_id') || null, price: Number(f.get('price')), sale_price: f.get('sale_price') ? Number(f.get('sale_price')) : null, stock: Number(f.get('stock')), sizes: csv(f.get('sizes')), colors: csvc(f.get('colors')), description: f.get('description'), images: A.pimgs, color_hex: Object.fromEntries(csvc(f.get('colors')).map(c => [c, A.chex[c] || guessHex(c)]).filter(([, v]) => v)), color_images: Object.fromEntries(csvc(f.get('colors')).map(c => [c, A.cimgs[c] || []]).filter(([, v]) => v.length)), active: !!f.get('active'), featured: !!f.get('featured'), is_new: !!f.get('is_new'), best_seller: !!f.get('best_seller') };
     const pid = form.dataset.id;
     const { error } = pid ? await sb.from('products').update(row).eq('id', pid) : await sb.from('products').insert(row);
-    if (error) { btn.disabled = false; btn.textContent = 'Save product'; return toast(error.message, true); }
+    if (error) { btn.disabled = false; btn.textContent = 'Save product'; return toast(/color_hex|color_images/.test(error.message) ? 'One-time database update needed. Run the color SQL in Supabase SQL Editor, then save again.' : error.message, true); }
     const { data } = await sb.from('products').select('*').order('created_at', { ascending: false }); A.prods = data || [];
     toast('Product saved'); closeSheet(); return adminRender();
   }
@@ -1091,6 +1094,7 @@ async function adminSubmit(id, form) {
     if (await saveSettings(obj)) toast('Settings saved'); return;
   }
 }
+document.addEventListener('change', e => { const i = e.target.dataset && e.target.dataset.mvc; if (i === undefined || !e.target.value) return; const c = e.target.value, u = A.pimgs.splice(Number(i), 1)[0]; (A.cimgs[c] = A.cimgs[c] || []).push(u); drawImgs(); drawColorImgs(); toast('Photo moved to ' + c); });
 document.addEventListener('change', async e => {
   if (e.target.id === 'pfile') {
     const files = [...e.target.files]; if (!files.length) return; toast('Uploading photos...');
