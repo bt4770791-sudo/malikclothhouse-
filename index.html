@@ -357,6 +357,12 @@ body.t2 .empty{border-color:#d9d1bd}
 body.t2 .setup{color:#f5f5f5}
 
 .hero .g.one{grid-template-columns:1fr}.hero .g.one h1{max-width:18ch}.hero .g.one p.sub{max-width:56ch}
+.o{display:inline-flex;align-items:center}.o .sw{width:24px;height:24px;object-fit:cover;border-radius:50%;margin-right:8px}
+.cs{width:36px;height:36px;border-radius:50%;padding:0;border:2px solid transparent;display:inline-grid;place-items:center;transition:transform .2s,border-color .2s}
+.cs i{display:block;width:26px;height:26px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(128,128,128,.5)}
+.cs.on{border-color:var(--gold)}.cs:hover{transform:scale(1.1)}
+.cdots{display:flex;gap:5px;margin-top:7px}.cdots i{width:13px;height:13px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(128,128,128,.5)}
+.cdotbig{width:24px;height:24px;border-radius:50%;display:inline-block;flex:none;box-shadow:inset 0 0 0 1px rgba(128,128,128,.55)}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}.rv{opacity:1;transform:none}.hl>span{transform:none}#intro{display:none}}
 
 /* premium motion */
@@ -464,6 +470,27 @@ const saveCart = () => { jset('mch_cart', S.cart); badges(); };
 const saveWish = () => { jset('mch_wish', S.wish); badges(); };
 const eff = p => (p.sale_price && Number(p.sale_price) < Number(p.price)) ? Number(p.sale_price) : Number(p.price);
 const onSale = p => eff(p) < Number(p.price);
+const colorImgs = (p, c) => { const m = p.color_images || {}; return (c && Array.isArray(m[c]) && m[c].length) ? m[c] : []; };
+const imgsFor = (p, c) => { const ci = colorImgs(p, c); return ci.length ? ci : (p.images || []); };
+const COLORS = {"black": "#111111", "white": "#ffffff", "off white": "#f5f1e6", "ivory": "#f4eedd", "cream": "#f3ead3", "beige": "#d9c7a3", "skin": "#e6c3a0", "fawn": "#d8b98d", "camel": "#c19a6b", "khaki": "#bdb076", "sand": "#d9c7a3", "brown": "#6b4226", "coffee": "#5b3a29", "chocolate": "#4a2c1a", "tan": "#c8a275", "grey": "#808080", "gray": "#808080", "charcoal": "#36454f", "silver": "#c0c0c0", "ash": "#b2b2b2", "slate": "#5c6b73", "red": "#c62828", "maroon": "#6d1a2a", "burgundy": "#6d1a2a", "wine": "#722f37", "rust": "#a64b2a", "brick": "#9c3d2e", "coral": "#ef6f5e", "orange": "#f08a24", "mustard": "#d9a521", "yellow": "#f2c94c", "gold": "#d4af37", "golden": "#d4af37", "lemon": "#f4e04d", "green": "#2e7d32", "dark green": "#1b4d2e", "bottle green": "#0b5d3b", "olive": "#6b7a2e", "mehndi": "#7a8b3c", "mint": "#a8e0c0", "sea green": "#2e8b6f", "parrot": "#5cb85c", "emerald": "#0f7a54", "pista": "#b7d9a0", "lime": "#a6d14a", "blue": "#1e56a0", "navy": "#14213d", "navy blue": "#14213d", "sky blue": "#7ec8e3", "sky": "#7ec8e3", "royal blue": "#2243b6", "teal": "#127c82", "turquoise": "#2bc4b5", "firozi": "#2bc4b5", "ferozi": "#2bc4b5", "aqua": "#7fdbd1", "denim": "#3b5b8c", "indigo": "#3f3a8f", "ice blue": "#cfe6f3", "baby blue": "#a6d0ee", "pink": "#f08fb0", "hot pink": "#e91e8c", "baby pink": "#f6c6d6", "rose": "#d95d83", "peach": "#f5b895", "salmon": "#f08c7a", "fuchsia": "#c2185b", "magenta": "#b01e6e", "onion": "#c9707a", "tea pink": "#e8b4b8", "purple": "#6a2c91", "lilac": "#c3a6dc", "lavender": "#b9a3d9", "violet": "#5b3a91", "plum": "#5b2a5e", "mauve": "#a67ba0", "brinjal": "#3f1d38", "kala": "#111111", "safed": "#ffffff", "lal": "#c62828", "hara": "#2e7d32", "neela": "#1e56a0", "peela": "#f2c94c", "gulabi": "#f08fb0", "surmai": "#6b7280", "kasni": "#8a5aa0", "multi": "", "multicolor": ""};
+function guessHex(name) {
+  const n = String(name || '').toLowerCase().trim().replace(/[-_]+/g, ' ').replace(/\s+/g, ' ');
+  if (!n) return '';
+  if (COLORS[n]) return COLORS[n];
+  const w = n.split(' ');
+  for (let i = w.length - 1; i >= 0; i--) if (COLORS[w[i]]) return COLORS[w[i]];
+  const keys = Object.keys(COLORS).filter(k => k.length > 2).sort((a, b) => b.length - a.length);
+  for (const k of keys) if (n.includes(k)) return COLORS[k];
+  return /^#[0-9a-f]{6}$/i.test(n) ? n : '';
+}
+const colorHex = (p, name) => ((p && p.color_hex) || {})[name] || guessHex(name);
+const dotStyle = hex => hex ? `background:${hex}` : 'background:conic-gradient(#D4AF37,#111,#fff,#D4AF37)';
+const coverImg = p => (p.images || [])[0] || Object.values(p.color_images || {}).flat()[0] || '';
+function galHtml(p, sel) {
+  const imgs = imgsFor(p, sel.color), i = Math.min(sel.img || 0, Math.max(0, imgs.length - 1));
+  return `<div class="main" data-act="zoom">${imgs.length ? `<img id="mainimg" src="${esc(imgs[i])}" alt="${esc(p.name)}${sel.color ? ' ' + esc(sel.color) : ''}">` : '<div class="pimg" style="height:100%"><div class="ph">M</div></div>'}</div>
+    ${imgs.length > 1 ? `<div class="thumbs">${imgs.map((u, k) => `<img src="${esc(u)}" class="${k === i ? 'on' : ''}" data-act="thumb" data-i="${k}" alt="">`).join('')}</div>` : ''}`;
+}
 const topCats = () => S.cats.filter(c => !c.parent_id);
 const kids = id => S.cats.filter(c => c.parent_id === id);
 const catName = id => (S.cats.find(c => c.id === id) || {}).name || '';
@@ -552,13 +579,13 @@ function badges() {
 
 /* ---------- storefront views ---------- */
 function card(p) {
-  const img = (p.images || [])[0], w = S.wish.includes(p.id);
+  const img = coverImg(p), w = S.wish.includes(p.id);
   return `<a class="pcard" href="#/product/${p.id}"><div class="pimg">
     ${img ? `<img loading="lazy" src="${esc(img)}" alt="${esc(p.name)}">` : '<div class="ph">M</div>'}${(p.images || [])[1] ? `<img class="im2" loading="lazy" src="${esc(p.images[1])}" alt="">` : ''}
     ${onSale(p) ? '<span class="badge">Sale</span>' : p.is_new ? '<span class="badge">New</span>' : ''}
     ${p.stock <= 0 ? '<span class="badge b2">Sold out</span>' : ''}
     <button class="heart ${w ? 'on' : ''}" data-act="wish" data-id="${p.id}" aria-label="Wishlist">${IC.heart}</button></div>
-    <div class="pinfo"><h3>${esc(p.name)}</h3><div class="price">${money(eff(p))}${onSale(p) ? `<s>${money(p.price)}</s>` : ''}</div></div></a>`;
+    <div class="pinfo"><h3>${esc(p.name)}</h3><div class="price">${money(eff(p))}${onSale(p) ? `<s>${money(p.price)}</s>` : ''}</div>${(p.colors || []).length ? `<div class="cdots">${p.colors.slice(0, 6).map(c => `<i style="${dotStyle(colorHex(p, c))}" title="${esc(c)}"></i>`).join('')}</div>` : ''}</div></a>`;
 }
 function gridOrEmpty(list, msg) {
   if (S.loading) return `<div class="grid">${Array.from({ length: 4 }, () => '<div><div class="skel"></div><div class="skl-t"></div><div class="skl-p"></div></div>').join('')}</div>`;
@@ -619,13 +646,12 @@ function viewProduct(id) {
   const rel = S.prods.filter(x => x.id !== id && x.category_id === p.category_id).slice(0, 4);
   const msg = `Hello Malik Cloth House, I am interested in "${p.name}" (${money(eff(p))}). Is it available?`;
   return `<div class="wrap"><div class="pd">
-    <div class="gal"><div class="main" data-act="zoom">${imgs.length ? `<img id="mainimg" src="${esc(imgs[sel.img] || imgs[0])}" alt="${esc(p.name)}">` : '<div class="pimg" style="height:100%"><div class="ph">M</div></div>'}</div>
-      ${imgs.length > 1 ? `<div class="thumbs">${imgs.map((u, i) => `<img src="${esc(u)}" class="${i === sel.img ? 'on' : ''}" data-act="thumb" data-i="${i}" alt="">`).join('')}</div>` : ''}</div>
+    <div class="gal" id="gal">${galHtml(p, sel)}</div>
     <div><p class="mut">${esc(catName(p.category_id))}</p><h1>${esc(p.name)}</h1>
       <div class="price" style="font-size:1.5rem;margin:8px 0">${money(eff(p))}${onSale(p) ? `<s>${money(p.price)}</s>` : ''}</div>
       <p class="${p.stock > 0 ? 'mut' : ''}" style="${p.stock <= 0 ? 'color:var(--bad)' : ''}">${p.stock <= 0 ? 'Sold out' : p.stock <= 5 ? `Only ${p.stock} left` : 'In stock'}</p>
       ${(p.sizes || []).length ? `<div class="opt"><h4>Size</h4><div class="opts">${p.sizes.map(z => `<button class="o ${sel.size === z ? 'on' : ''}" data-act="opt" data-k="size" data-v="${esc(z)}" data-id="${id}">${esc(z)}</button>`).join('')}</div></div>` : ''}
-      ${(p.colors || []).length ? `<div class="opt"><h4>Color</h4><div class="opts">${p.colors.map(z => `<button class="o ${sel.color === z ? 'on' : ''}" data-act="opt" data-k="color" data-v="${esc(z)}" data-id="${id}">${esc(z)}</button>`).join('')}</div></div>` : ''}
+      ${(p.colors || []).length ? `<div class="opt"><h4>Color: <b id="csel" style="color:var(--off)">${esc(sel.color)}</b></h4><div class="opts">${p.colors.map(z => `<button class="cs ${sel.color === z ? 'on' : ''}" data-act="opt" data-k="color" data-v="${esc(z)}" data-id="${id}" title="${esc(z)}" aria-label="${esc(z)}"><i style="${dotStyle(colorHex(p, z))}"></i></button>`).join('')}</div></div>` : ''}
       <div class="opt"><h4>Quantity</h4><div class="qty"><button data-act="pq" data-d="-1" data-id="${id}" aria-label="Less">&minus;</button><span id="pq">${sel.qty}</span><button data-act="pq" data-d="1" data-id="${id}" aria-label="More">+</button></div></div>
       <div class="acts"><button class="btn" data-act="add" data-id="${id}" ${p.stock <= 0 ? 'disabled' : ''}>Add to cart</button>
         <a class="btn wa" href="${waLink(mainWa(), msg)}" target="_blank" rel="noopener">Ask on WhatsApp</a>
@@ -648,7 +674,7 @@ function totals() {
 function drawerHtml() {
   const L = cartLines(), t = totals();
   return `<div class="hd"><h3 style="font-size:1.3rem">Your cart</h3><button class="ib" data-act="close" aria-label="Close cart">${IC.x}</button></div>
-  <div class="bd">${L.length ? L.map(i => `<div class="line">${(i.p.images || [])[0] ? `<img src="${esc(i.p.images[0])}" alt="">` : '<div class="ph"></div>'}
+  <div class="bd">${L.length ? L.map(i => `<div class="line">${imgsFor(i.p, i.color)[0] ? `<img src="${esc(imgsFor(i.p, i.color)[0])}" alt="">` : '<div class="ph"></div>'}
     <div><h4>${esc(i.p.name)}</h4><p class="mut" style="font-size:.82rem">${[i.size, i.color].filter(Boolean).map(esc).join(' / ')}</p><p class="gold">${money(eff(i.p))}</p>
     <div style="display:flex;align-items:center;gap:10px;margin-top:6px"><div class="qty"><button data-act="cq" data-k="${esc(i.k)}" data-d="-1" aria-label="Less">&minus;</button><span>${i.qty}</span><button data-act="cq" data-k="${esc(i.k)}" data-d="1" aria-label="More">+</button></div><button class="mut" style="font-size:.82rem;text-decoration:underline" data-act="rm" data-k="${esc(i.k)}">Remove</button></div></div></div>`).join('') : '<div class="empty" style="margin-top:20px"><h3>Your cart is empty</h3><a class="btn" href="#/shop" data-act="close">Start shopping</a></div>'}</div>
   ${L.length ? `<div class="ft"><div class="row"><span>Subtotal</span><span>${money(t.sub)}</span></div><div class="row"><span>Delivery</span><span>${t.ship ? money(t.ship) : 'Free'}</span></div><div class="row t"><span>Total</span><span>${money(t.total)}</span></div>
@@ -784,9 +810,9 @@ document.addEventListener('click', e => {
   else if (a === 'cart') openCart();
   else if (a === 'close') closeAll();
   else if (a === 'wish') { e.preventDefault(); e.stopPropagation(); S.wish = S.wish.includes(id) ? S.wish.filter(x => x !== id) : [...S.wish, id]; saveWish(); t.classList.toggle('on', S.wish.includes(id)); if (t.classList.contains('btn')) t.textContent = S.wish.includes(id) ? 'Saved' : 'Save'; if (parse().parts[0] === 'wishlist') render(); }
-  else if (a === 'opt') { S.sel[id][t.dataset.k] = t.dataset.v; $$(`[data-act=opt][data-k=${t.dataset.k}]`).forEach(b => b.classList.toggle('on', b === t)); }
+  else if (a === 'opt') { S.sel[id][t.dataset.k] = t.dataset.v; $$(`[data-act=opt][data-k=${t.dataset.k}]`).forEach(b => b.classList.toggle('on', b === t)); if (t.dataset.k === 'color') { S.sel[id].img = 0; const pp = S.prods.find(x => x.id === id); const g = $('#gal'); if (g && pp) g.innerHTML = galHtml(pp, S.sel[id]); const cs = $('#csel'); if (cs) cs.textContent = t.dataset.v; } }
   else if (a === 'pq') { const p = S.prods.find(x => x.id === id), s = S.sel[id]; s.qty = Math.max(1, Math.min(p.stock || 1, s.qty + Number(t.dataset.d))); $('#pq').textContent = s.qty; }
-  else if (a === 'thumb') { const p = S.prods.find(x => x.id === parse().parts[1]); S.sel[p.id].img = Number(t.dataset.i); $('#mainimg').src = p.images[t.dataset.i]; $$('.thumbs img').forEach((im, i) => im.classList.toggle('on', i == t.dataset.i)); }
+  else if (a === 'thumb') { const p = S.prods.find(x => x.id === parse().parts[1]), sl = S.sel[p.id], im = imgsFor(p, sl.color); sl.img = Number(t.dataset.i); $('#mainimg').src = im[sl.img]; $$('.thumbs img').forEach((el, i) => el.classList.toggle('on', i == t.dataset.i)); }
   else if (a === 'zoom') t.classList.toggle('zoom');
   else if (a === 'add') {
     const p = S.prods.find(x => x.id === id), s = S.sel[id], k = [id, s.size, s.color].join('|'), ex = S.cart.find(i => i.k === k);
@@ -906,27 +932,37 @@ function openOrder(id) {
 }
 function tProducts() {
   return `<div style="display:flex;justify-content:space-between;margin-bottom:14px"><h3>Products (${A.prods.length})</h3><button class="btn sm" data-act="pedit" data-id="">Add product</button></div>
-    <div class="al">${A.prods.map(p => `<div class="ar" style="grid-template-columns:64px 1fr auto;align-items:center">${(p.images || [])[0] ? `<img src="${esc(p.images[0])}" style="width:64px;height:80px;object-fit:cover;border-radius:10px" alt="">` : '<div style="width:64px;height:80px;background:#222;border-radius:10px"></div>'}
+    <div class="al">${A.prods.map(p => `<div class="ar" style="grid-template-columns:64px 1fr auto;align-items:center">${coverImg(p) ? `<img src="${esc(coverImg(p))}" style="width:64px;height:80px;object-fit:cover;border-radius:10px" alt="">` : '<div style="width:64px;height:80px;background:#222;border-radius:10px"></div>'}
       <div><b>${esc(p.name)}</b> ${p.active ? '' : '<span class="pill">hidden</span>'}<br><span class="gold">${money(eff(p))}</span> <span class="mut" style="font-size:.82rem">&middot; stock ${p.stock} &middot; ${esc(catName2(p.category_id))}</span></div>
       <div style="display:grid;gap:6px"><button class="btn ghost sm" data-act="pedit" data-id="${p.id}">Edit</button><button class="btn danger sm" data-act="pdel" data-id="${p.id}">Delete</button></div></div>`).join('') || '<div class="empty"><h3>No products yet</h3><p>Add your first product with photos.</p></div>'}</div>`;
 }
 const catName2 = id => { const c = A.cats.find(c => c.id === id); return c ? catLabel(c) : 'No category'; };
 function productForm(id) {
-  const p = A.prods.find(x => x.id === id) || { name: '', description: '', price: '', sale_price: '', stock: 0, sizes: [], colors: [], images: [], active: true, featured: false, is_new: true, best_seller: false, category_id: '' };
+  const p = A.prods.find(x => x.id === id) || { name: '', description: '', price: '', sale_price: '', stock: 0, sizes: [], colors: [], images: [], active: true, featured: false, is_new: true, best_seller: false, category_id: '', color_images: {} };
   A.pimgs = [...(p.images || [])];
+  A.cimgs = JSON.parse(JSON.stringify(p.color_images || {}));
+  A.chex = Object.assign({}, p.color_hex || {});
   sheet(`<h3 style="font-size:1.4rem;margin-bottom:12px">${id ? 'Edit product' : 'Add product'}</h3><form id="pf" class="f" data-id="${id || ''}">
     <label>Name<input name="name" required value="${esc(p.name)}"></label>
     <label>Category<select name="category_id"><option value="">No category</option>${catOpt(p.category_id)}</select></label>
     <div class="two"><label>Price (Rs.)<input name="price" type="number" min="0" step="1" required value="${p.price}"></label><label>Sale price (optional)<input name="sale_price" type="number" min="0" step="1" value="${p.sale_price ?? ''}"></label></div>
     <div class="two"><label>Stock quantity<input name="stock" type="number" min="0" step="1" required value="${p.stock}"></label><label>Sizes (comma separated)<input name="sizes" placeholder="S, M, L, XL" value="${esc((p.sizes || []).join(', '))}"></label></div>
     <label>Colors (comma separated)<input name="colors" placeholder="Black, White" value="${esc((p.colors || []).join(', '))}"></label>
+    <div id="cimgs"></div>
     <label>Description<textarea name="description">${esc(p.description || '')}</textarea></label>
     <div><p class="mut" style="font-size:.85rem;margin-bottom:6px">Photos (first photo is the cover)</p><div class="imgs" id="pimgs"></div><input type="file" id="pfile" accept="image/*" multiple style="margin-top:10px"></div>
     <label class="chk"><input type="checkbox" name="active" ${p.active ? 'checked' : ''}> Visible in store</label><label class="chk"><input type="checkbox" name="featured" ${p.featured ? 'checked' : ''}> Featured</label>
     <label class="chk"><input type="checkbox" name="is_new" ${p.is_new ? 'checked' : ''}> New arrival</label><label class="chk"><input type="checkbox" name="best_seller" ${p.best_seller ? 'checked' : ''}> Best seller</label>
     <div style="display:flex;gap:10px"><button class="btn" type="submit" id="psave">Save product</button><button class="btn ghost" type="button" data-act="sheetx">Cancel</button></div></form>`);
-  drawImgs();
+  drawImgs(); drawColorImgs();
 }
+function drawColorImgs() {
+  const box = $('#cimgs'); if (!box) return;
+  const el = $('#pf [name=colors]'), cols = el ? csv(el.value) : [];
+  box.innerHTML = cols.length ? `<p class="mut" style="font-size:.85rem;margin:2px 0 8px">Photos for each color. Customers see these when they choose the color.</p>` + cols.map(c => `<div class="box" style="padding:12px;margin-bottom:10px"><div style="display:flex;align-items:center;gap:10px"><i class="cdotbig" style="${dotStyle(A.chex[c] || guessHex(c))}"></i><b>${esc(c)}</b><input type="color" data-chex="${esc(c)}" value="${esc(A.chex[c] || guessHex(c) || '#888888')}" title="Change color" style="width:42px;height:28px;padding:0;border:0;background:none;margin-left:auto"></div><div class="imgs" style="margin:8px 0">${(A.cimgs[c] || []).map((u, i) => `<div><img src="${esc(u)}" alt=""><button type="button" data-act="cimgdel" data-c="${esc(c)}" data-i="${i}" aria-label="Remove photo">&times;</button></div>`).join('')}</div><input type="file" accept="image/*" multiple data-cfile="${esc(c)}"></div>`).join('') : '';
+}
+document.addEventListener('input', e => { const c = e.target.dataset && e.target.dataset.chex; if (c) { A.chex[c] = e.target.value; const d = e.target.parentElement.querySelector('.cdotbig'); if (d) d.style.background = e.target.value; } });
+let cT; document.addEventListener('input', e => { if (e.target.name === 'colors' && e.target.closest && e.target.closest('#pf')) { clearTimeout(cT); cT = setTimeout(drawColorImgs, 300); } });
 function drawImgs() {
   const el = $('#pimgs'); if (!el) return;
   el.innerHTML = A.pimgs.map((u, i) => `<div><img src="${esc(u)}" alt=""><button type="button" data-act="pimgdel" data-i="${i}" aria-label="Remove photo">&times;</button>${i === 0 ? '<span class="cv">Cover</span>' : `<button type="button" data-act="pimgcv" data-i="${i}" style="top:auto;bottom:-6px;right:auto;left:-6px;background:var(--gold);color:#111;width:auto;padding:0 6px;border-radius:99px;font-size:.62rem">Cover</button>`}</div>`).join('');
@@ -966,7 +1002,7 @@ function tOffers() {
 function tSite() {
   const s = S.set;
   return `<form id="sitef" class="box f" style="margin-bottom:16px"><h3>Branding and homepage</h3>
-    <div><p class="mut" style="font-size:.85rem;margin-bottom:6px">Logo</p>${s.logo_url ? `<img src="${esc(s.logo_url)}" style="height:60px;margin-bottom:8px" alt="">` : ''}<input type="file" name="logo" accept="image/*"></div>
+    <div><p class="mut" style="font-size:.85rem;margin-bottom:6px">Logo</p>${s.logo_url ? `<img src="${esc(s.logo_url)}" style="height:60px;margin-bottom:8px;background:#222;padding:6px;border-radius:8px" alt=""><br><button type="button" class="btn danger sm" style="margin-bottom:10px" data-act="logodel">Remove uploaded logo</button>` : '<p class="mut" style="font-size:.85rem;margin-bottom:8px">Using the default Malik Cloth House logo.</p>'}<input type="file" name="logo" accept="image/*"></div>
     <label>Website design<select name="design"><option value="light" ${s.design !== 'dark' ? 'selected' : ''}>Light ivory and gold</option><option value="dark" ${s.design === 'dark' ? 'selected' : ''}>Dark black and gold</option></select></label><label>Announcement bar text<input name="announcement" value="${esc(s.announcement)}"></label><label>Hero headline<input name="hero_title" value="${esc(s.hero_title)}"></label><label>Hero description<textarea name="hero_sub">${esc(s.hero_sub)}</textarea></label>
     <button class="btn" type="submit" style="justify-self:start">Save</button></form>
   <div class="box f" style="margin-bottom:16px"><h3>Hero and promotional banners</h3><div class="imgs">${(s.banners || []).map((b, i) => `<div><img src="${esc(b.image)}" alt=""><button type="button" data-act="bndel" data-i="${i}" aria-label="Remove banner">&times;</button></div>`).join('') || '<span class="mut">No banners yet.</span>'}</div><label>Add banner image<input type="file" id="bnfile" accept="image/*" multiple></label></div>
@@ -1003,6 +1039,7 @@ async function adminClick(a, t, e) {
   if (a === 'osave') { const { error } = await sb.from('orders').update({ status: $('#o_st').value, payment_status: $('#o_ps').value }).eq('id', id); if (error) return toast(error.message, true); const o = A.orders.find(x => x.id === id); o.status = $('#o_st').value; o.payment_status = $('#o_ps').value; toast('Order updated'); closeSheet(); return adminRender(); }
   if (a === 'pedit') return productForm(id);
   if (a === 'pdel') { if (!confirm('Delete this product permanently?')) return; const { error } = await sb.from('products').delete().eq('id', id); if (error) return toast(error.message, true); A.prods = A.prods.filter(p => p.id !== id); toast('Product deleted'); return adminRender(); }
+  if (a === 'cimgdel') { (A.cimgs[t.dataset.c] || []).splice(Number(t.dataset.i), 1); return drawColorImgs(); }
   if (a === 'pimgdel') { A.pimgs.splice(Number(t.dataset.i), 1); return drawImgs(); }
   if (a === 'pimgcv') { const [x] = A.pimgs.splice(Number(t.dataset.i), 1); A.pimgs.unshift(x); return drawImgs(); }
   if (a === 'ctog') { const c = A.cats.find(x => x.id === id); const { error } = await sb.from('categories').update({ active: !c.active }).eq('id', id); if (error) return toast(error.message, true); c.active = !c.active; return adminRender(); }
@@ -1010,6 +1047,7 @@ async function adminClick(a, t, e) {
   if (a === 'cseed') { const tree = [['Men', ['Cotton', 'Wash & Wear', 'Linen', 'Winter', 'Summer']], ['Women', ['Lawn', 'Linen', 'Cotton', 'Winter', 'Summer']], ['Unstitched Fabric', ['Cotton', 'Wash & Wear', 'Lawn', 'Linen', 'Winter', 'Summer']], ['Ready to Wear', []], ['New Collections', []], ['Sale and Offers', []]]; let n = 0; for (const [name, subs] of tree) { const e1 = (await sb.from('categories').upsert({ name, slug: slug(name), sort: n++ }, { onConflict: 'slug', ignoreDuplicates: true })).error; if (e1) return toast(e1.message, true); const par = (await sb.from('categories').select('id').eq('slug', slug(name)).single()).data; for (const sn of subs) { const e2 = (await sb.from('categories').upsert({ name: sn, slug: slug(name + ' ' + sn), sort: n++, parent_id: par.id }, { onConflict: 'slug', ignoreDuplicates: true })).error; if (e2) return toast(e2.message, true); } } const r = await sb.from('categories').select('*').order('sort'); A.cats = r.data || []; toast('Categories added'); return adminRender(); }
   if (a === 'stsave') { const v = Number($('#st_' + id).value); const { error } = await sb.from('products').update({ stock: v }).eq('id', id); if (error) return toast(error.message, true); A.prods.find(p => p.id === id).stock = v; return toast('Stock updated'); }
   if (a === 'offclear') { if (!confirm('Remove sale prices from all products?')) return; const { error } = await sb.from('products').update({ sale_price: null }).not('id', 'is', null); if (error) return toast(error.message, true); A.prods.forEach(p => p.sale_price = null); toast('Discounts removed'); return adminRender(); }
+  if (a === 'logodel') { if (!confirm('Remove your uploaded logo and use the default logo?')) return; const { error } = await sb.from('settings').delete().eq('key', 'logo_url'); if (error) return toast(error.message, true); S.set.logo_url = ''; toast('Logo removed'); return adminRender(); }
   if (a === 'bndel') { const b = (S.set.banners || []).filter((_, i) => i !== Number(t.dataset.i)); if (await saveSettings({ banners: b })) adminRender(); return; }
 }
 async function adminSubmit(id, form) {
@@ -1021,7 +1059,7 @@ async function adminSubmit(id, form) {
   }
   if (id === 'pf') {
     const btn = $('#psave'); btn.disabled = true; btn.textContent = 'Saving...';
-    const row = { name: f.get('name').trim(), category_id: f.get('category_id') || null, price: Number(f.get('price')), sale_price: f.get('sale_price') ? Number(f.get('sale_price')) : null, stock: Number(f.get('stock')), sizes: csv(f.get('sizes')), colors: csv(f.get('colors')), description: f.get('description'), images: A.pimgs, active: !!f.get('active'), featured: !!f.get('featured'), is_new: !!f.get('is_new'), best_seller: !!f.get('best_seller') };
+    const row = { name: f.get('name').trim(), category_id: f.get('category_id') || null, price: Number(f.get('price')), sale_price: f.get('sale_price') ? Number(f.get('sale_price')) : null, stock: Number(f.get('stock')), sizes: csv(f.get('sizes')), colors: csv(f.get('colors')), description: f.get('description'), images: A.pimgs, color_hex: Object.fromEntries(csv(f.get('colors')).map(c => [c, A.chex[c] || guessHex(c)]).filter(([, v]) => v)), color_images: Object.fromEntries(csv(f.get('colors')).map(c => [c, A.cimgs[c] || []]).filter(([, v]) => v.length)), active: !!f.get('active'), featured: !!f.get('featured'), is_new: !!f.get('is_new'), best_seller: !!f.get('best_seller') };
     const pid = form.dataset.id;
     const { error } = pid ? await sb.from('products').update(row).eq('id', pid) : await sb.from('products').insert(row);
     if (error) { btn.disabled = false; btn.textContent = 'Save product'; return toast(error.message, true); }
@@ -1058,6 +1096,11 @@ document.addEventListener('change', async e => {
     const files = [...e.target.files]; if (!files.length) return; toast('Uploading photos...');
     try { for (const file of files) A.pimgs.push(await uploadImage(file, 'products')); drawImgs(); toast('Photos added'); } catch (er) { toast(er.message || 'Upload failed', true); }
     e.target.value = '';
+  }
+  if (e.target.dataset && e.target.dataset.cfile) {
+    const c = e.target.dataset.cfile, files = [...e.target.files]; if (!files.length) return; toast('Uploading photos...');
+    try { A.cimgs[c] = A.cimgs[c] || []; for (const file of files) A.cimgs[c].push(await uploadImage(file, 'products')); drawColorImgs(); toast('Photos added'); } catch (er) { toast(er.message || 'Upload failed', true); }
+    return;
   }
   if (e.target.id === 'bnfile') {
     const files = [...e.target.files]; if (!files.length) return; toast('Uploading...');
