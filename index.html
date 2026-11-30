@@ -364,6 +364,15 @@ body.t2 .setup{color:#f5f5f5}
 .cdots{display:flex;gap:5px;margin-top:7px}.cdots i{width:13px;height:13px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(128,128,128,.5)}
 .cdotbig{width:24px;height:24px;border-radius:50%;display:inline-block;flex:none;box-shadow:inset 0 0 0 1px rgba(128,128,128,.55)}
 @media(max-width:600px){.pd .acts .btn{flex:1 1 100%}.pd{padding-bottom:90px}}
+#adrawer{position:fixed;top:0;bottom:0;left:0;width:min(300px,84%);z-index:90;background:#111;border-right:1px solid var(--line);box-shadow:12px 0 40px rgba(0,0,0,.5);transform:translateX(-105%);transition:transform .45s cubic-bezier(.7,0,.2,1);display:flex;flex-direction:column;padding:12px 14px 24px;gap:2px;overflow-y:auto}
+#adrawer.open{transform:none}
+#adrawer .adh{display:flex;justify-content:space-between;align-items:center;padding:6px 6px 14px;border-bottom:1px solid var(--line);margin-bottom:8px}
+.adl{display:flex;justify-content:space-between;align-items:center;text-align:left;padding:13px 14px;border-radius:10px;color:var(--mut);font-size:1rem;opacity:0;transform:translateX(-14px);transition:opacity .3s,transform .3s,background .2s}
+#adrawer.open .adl{opacity:1;transform:none}
+#adrawer.open .adl:nth-child(n+2){transition-delay:.05s}#adrawer.open .adl:nth-child(n+5){transition-delay:.1s}#adrawer.open .adl:nth-child(n+8){transition-delay:.15s}
+.adl.on{background:var(--gold);color:#111;font-weight:600}
+.adl b{background:var(--bad);color:#fff;border-radius:99px;padding:0 7px;font-size:.74rem}
+.ad .tabs{display:none}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}.rv{opacity:1;transform:none}.hl>span{transform:none}#intro{display:none}}
 
 /* premium motion */
@@ -667,10 +676,11 @@ function viewWish() {
 function cartLines() {
   return S.cart.map(i => ({ ...i, p: S.prods.find(p => p.id === i.pid) })).filter(i => i.p);
 }
-function totals() {
+function totals(pm) {
   const sub = cartLines().reduce((a, i) => a + eff(i.p) * i.qty, 0), s = S.set;
   const free = Number(s.free_shipping_over) || 0;
-  const ship = sub === 0 ? 0 : (free > 0 && sub >= free) ? 0 : Number(s.shipping_fee) || 0;
+  let ship = sub === 0 ? 0 : (free > 0 && sub >= free) ? 0 : Number(s.shipping_fee) || 0;
+  if (sub > 0 && pm && pm !== 'cod' && s.free_ship_digital && sub >= (Number(s.free_ship_digital_min) || 0)) ship = 0;
   return { sub, ship, total: sub + ship };
 }
 function drawerHtml() {
@@ -683,41 +693,86 @@ function drawerHtml() {
   <a class="btn" style="width:100%;margin-top:12px" href="#/checkout" data-act="close">Checkout</a></div>` : ''}`;
 }
 function openCart() { $('#drawer').innerHTML = drawerHtml(); $('#drawer').classList.add('open'); $('#ov').classList.add('open'); }
-function closeAll() { $('#drawer')?.classList.remove('open'); $('#ov').classList.remove('open'); $('#mmenu')?.classList.remove('open'); }
-function viewCheckout() {
-  const L = cartLines(), t = totals(), s = S.set;
-  if (!L.length) return `<div class="wrap page"><div class="empty"><h3>Your cart is empty</h3><a class="btn" href="#/shop">Browse products</a></div></div>`;
-  const pays = [];
+function closeAll() { $('#adrawer')?.classList.remove('open'); $('#drawer')?.classList.remove('open'); $('#ov').classList.remove('open'); $('#mmenu')?.classList.remove('open'); }
+const readCo = () => { try { return JSON.parse(sessionStorage.getItem('mch_co')); } catch { return null; } };
+function sumHtml(pm) {
+  const L = cartLines(), t = totals(pm);
+  return `<h3 style="font-size:1.2rem;margin-bottom:10px">Order summary</h3>
+    ${L.map(i => `<div class="row"><span>${esc(i.p.name)} ${[i.size, i.color].filter(Boolean).length ? `<span class="mut">(${[i.size, i.color].filter(Boolean).map(esc).join(', ')})</span>` : ''} &times; ${i.qty}</span><span>${money(eff(i.p) * i.qty)}</span></div>`).join('')}
+    <div class="row" style="margin-top:8px"><span>Subtotal</span><span>${money(t.sub)}</span></div><div class="row"><span>Delivery</span><span>${t.ship ? money(t.ship) : 'Free'}</span></div><div class="row t"><span>Total</span><span>${money(t.total)}</span></div>`;
+}
+function payList() {
+  const s = S.set, pays = [];
   if (s.pay_cod !== false) pays.push(['cod', 'Cash on Delivery', 'Pay in cash when the parcel arrives.']);
-  if (s.pay_easypaisa && s.pay_easypaisa.enabled) pays.push(['easypaisa', 'EasyPaisa', '']);
-  if (s.pay_jazzcash && s.pay_jazzcash.enabled) pays.push(['jazzcash', 'JazzCash', '']);
+  const fs = s.free_ship_digital ? 'Free delivery' + ((Number(s.free_ship_digital_min) || 0) > 0 ? ' on orders of ' + money(s.free_ship_digital_min) + ' or more' : '') + '.' : '';
+  if (s.pay_easypaisa && s.pay_easypaisa.enabled) pays.push(['easypaisa', 'EasyPaisa', fs]);
+  if (s.pay_jazzcash && s.pay_jazzcash.enabled) pays.push(['jazzcash', 'JazzCash', fs]);
+  return pays;
+}
+function viewCheckout() {
+  const L = cartLines(), s = S.set;
+  if (!L.length) return `<div class="wrap page"><div class="empty"><h3>Your cart is empty</h3><a class="btn" href="#/shop">Browse products</a></div></div>`;
+  const pays = payList(), co = readCo() || {};
   const cur = S.payMethod && pays.find(p => p[0] === S.payMethod) ? S.payMethod : (pays[0] || [])[0];
   S.payMethod = cur;
-  const acc = m => { const a = s['pay_' + m] || {}; return `<div class="note" style="margin-top:10px">${a.number ? `Account: ${esc(a.number)}${a.title ? ' (' + esc(a.title) + ')' : ''}\n` : ''}${esc(a.instructions || '')}</div><div class="note" style="margin-top:10px">${esc(s.pay_notice || DEF.pay_notice)}</div><label style="margin-top:10px">Transaction ID<input name="ref" placeholder="Enter the transaction ID after paying"></label>`; };
+  const v = k => esc(co[k] || '');
   return `<div class="wrap"><div class="pt"><h1>Checkout</h1></div><div class="co">
-    <form id="cof" class="box f"><div class="two"><label>Full name<input name="name" required autocomplete="name"></label><label>Phone number<input name="phone" type="tel" required autocomplete="tel" placeholder="03XX XXXXXXX"></label></div>
-      <div class="two"><label>City<input name="city" required autocomplete="address-level2"></label><label>Email (optional)<input name="email" type="email" autocomplete="email"></label></div>
-      <label>Delivery address<textarea name="address" required autocomplete="street-address"></textarea></label><label>Order notes (optional)<input name="notes"></label>
+    <form id="cof" class="box f"><div class="two"><label>Full name<input name="name" required autocomplete="name" value="${v('name')}"></label><label>Phone number<input name="phone" type="tel" required autocomplete="tel" placeholder="03XX XXXXXXX" value="${v('phone')}"></label></div>
+      <div class="two"><label>City<input name="city" required autocomplete="address-level2" value="${v('city')}"></label><label>Email (optional)<input name="email" type="email" autocomplete="email" value="${v('email')}"></label></div>
+      <label>Delivery address<textarea name="address" required autocomplete="street-address">${v('address')}</textarea></label><label>Order notes (optional)<input name="notes" value="${v('notes')}"></label>
       <h3 style="font-size:1.2rem;margin-top:6px">Payment</h3>
       ${pays.map(p => `<label class="pay ${cur === p[0] ? 'on' : ''}"><input type="radio" name="pm" value="${p[0]}" ${cur === p[0] ? 'checked' : ''}><span><b>${p[1]}</b><br><span class="mut" style="font-size:.85rem">${p[2]}</span></span></label>`).join('')}
-      <div id="payinfo">${cur && cur !== 'cod' ? acc(cur) : ''}</div>
-      <button class="btn" type="submit" id="placebtn">Place order</button></form>
-    <div class="box" style="align-self:start"><h3 style="font-size:1.2rem;margin-bottom:10px">Order summary</h3>
-      ${L.map(i => `<div class="row"><span>${esc(i.p.name)} ${[i.size, i.color].filter(Boolean).length ? `<span class="mut">(${[i.size, i.color].filter(Boolean).map(esc).join(', ')})</span>` : ''} &times; ${i.qty}</span><span>${money(eff(i.p) * i.qty)}</span></div>`).join('')}
-      <div class="row" style="margin-top:8px"><span>Subtotal</span><span>${money(t.sub)}</span></div><div class="row"><span>Delivery</span><span>${t.ship ? money(t.ship) : 'Free'}</span></div><div class="row t"><span>Total</span><span>${money(t.total)}</span></div></div></div></div>`;
+      <button class="btn" type="submit" id="placebtn">${cur === 'cod' || !cur ? 'Confirm order' : 'Pay now'}</button></form>
+    <div class="box" id="sumbox" style="align-self:start">${sumHtml(cur)}</div></div></div>`;
 }
-async function placeOrder(form) {
+function startCheckout(form) {
+  const f = new FormData(form), pm = f.get('pm');
+  const co = { name: f.get('name'), phone: f.get('phone'), city: f.get('city'), email: f.get('email') || '', address: f.get('address'), notes: f.get('notes') || '' };
+  sessionStorage.setItem('mch_co', JSON.stringify(co)); S.payMethod = pm;
+  if (pm === 'cod') submitOrder(co, 'cod', '', null, $('#placebtn')); else location.hash = '#/pay';
+}
+function viewPay() {
+  const L = cartLines(), pm = S.payMethod, co = readCo();
+  if (!L.length || !co || !pm || pm === 'cod') return `<div class="wrap page"><div class="empty"><h3>Please start from checkout</h3><a class="btn" href="#/checkout">Go to checkout</a></div></div>`;
+  const s = S.set, a = s['pay_' + pm] || {}, t = totals(pm), nm = pm === 'easypaisa' ? 'EasyPaisa' : 'JazzCash';
+  return `<div class="wrap"><div class="pt"><h1>Pay with ${nm}</h1></div><div class="co">
+    <div class="box f"><p class="mut">Amount to pay</p><div class="serif gold" style="font-size:2rem">${money(t.total)}</div>${t.ship === 0 && t.sub > 0 ? '<p class="mut" style="font-size:.88rem">Delivery is free with this payment method.</p>' : ''}
+      ${a.qr ? `<div style="text-align:center"><img src="${esc(a.qr)}" alt="${nm} QR code" style="max-width:260px;width:100%;margin:0 auto;border-radius:12px;background:#fff;padding:8px"><div style="margin-top:10px"><button class="btn ghost sm" type="button" data-act="saveqr" data-pm="${pm}">Save QR code</button></div></div>` : ''}
+      <div class="note">${a.title ? 'Account title: ' + esc(a.title) + '\n' : ''}${a.number ? nm + ' number: ' + esc(a.number) : 'Account details will be shown here.'}</div>
+      ${a.number ? `<button class="btn ghost sm" type="button" data-act="copynum" data-v="${esc(a.number)}" style="justify-self:start">Copy number</button>` : ''}
+      <p class="mut" style="font-size:.9rem">You can scan the QR code from your ${nm} app (save the QR to your gallery first and pick it from there), or send the amount to the number above. ${esc(a.instructions || '')}</p>
+      <div class="note">${esc(s.pay_notice || DEF.pay_notice)}</div></div>
+    <form id="payf" class="box f" style="align-self:start"><h3 style="font-size:1.2rem">After you pay</h3><label>Transaction ID<input name="ref" required autocomplete="off"></label><label>Payment slip (screenshot or photo)<input name="slip" type="file" accept="image/*" required></label>
+      <button class="btn" type="submit" id="paybtn">Confirm order</button><a class="mut" href="#/checkout" style="text-align:center">Back to checkout</a></form></div></div>`;
+}
+async function submitOrder(co, pm, ref, file, btn) {
   if (!sb) return toast('Store is not connected to the database yet.', true);
-  const f = new FormData(form), btn = $('#placebtn'); btn.disabled = true; btn.textContent = 'Placing order...';
-  const L = cartLines(), t = totals(), pm = f.get('pm');
+  const L = cartLines(), label = btn ? btn.textContent : '';
+  const reset = () => { if (btn) { btn.disabled = false; btn.textContent = label; } };
+  if (btn) { btn.disabled = true; btn.textContent = 'Please wait...'; }
+  let slip = null;
+  if (pm !== 'cod') {
+    try {
+      if (!file) throw new Error('Please add your payment slip.');
+      const blob = await compress(file, 1600), path = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}.jpg`;
+      const { error: ue } = await sb.storage.from('slips').upload(path, blob, { contentType: 'image/jpeg' });
+      if (ue) throw ue; slip = path;
+    } catch (e) { reset(); return toast(e.message || 'Could not upload the slip. Please try again.', true); }
+  }
   const { data, error } = await sb.rpc('place_order', {
-    p_name: f.get('name'), p_phone: f.get('phone'), p_email: f.get('email') || '', p_city: f.get('city'), p_address: f.get('address'), p_notes: f.get('notes') || '',
-    p_payment: pm, p_payment_ref: f.get('ref') || '', p_items: L.map(i => ({ id: i.pid, qty: i.qty, size: i.size, color: i.color }))
+    p_name: co.name, p_phone: co.phone, p_email: co.email || '', p_city: co.city, p_address: co.address, p_notes: co.notes || '',
+    p_payment: pm, p_payment_ref: ref || '', p_slip: slip, p_items: L.map(i => ({ id: i.pid, qty: i.qty, size: i.size, color: i.color }))
   });
-  if (error) { btn.disabled = false; btn.textContent = 'Place order'; return toast(error.message.replace(/^.*?:\s*/, ''), true); }
-  sessionStorage.setItem('mch_last', JSON.stringify({ order_no: data.order_no, total: data.total, name: f.get('name'), phone: f.get('phone'), city: f.get('city'), address: f.get('address'), pm, items: L.map(i => ({ name: i.p.name, qty: i.qty, size: i.size, color: i.color })) }));
-  S.cart = []; saveCart(); location.hash = '#/order';
+  if (error) { reset(); return toast(error.message.replace(/^.*?:\s*/, ''), true); }
+  sessionStorage.setItem('mch_last', JSON.stringify({ order_no: data.order_no, total: data.total, name: co.name, phone: co.phone, city: co.city, address: co.address, pm, items: L.map(i => ({ name: i.p.name, qty: i.qty, size: i.size, color: i.color })) }));
+  sessionStorage.removeItem('mch_co'); S.cart = []; saveCart(); location.hash = '#/order';
 }
+async function saveQr(pm) {
+  const a = S.set['pay_' + pm] || {}; if (!a.qr) return;
+  try { const r = await fetch(a.qr), b = await r.blob(), u = URL.createObjectURL(b), l = document.createElement('a'); l.href = u; l.download = `MalikClothHouse-${pm}-QR.jpg`; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 3000); toast('QR code saved'); }
+  catch (e) { window.open(a.qr, '_blank'); toast('Press and hold the image, then choose Download image'); }
+}
+async function copyNum(v) { try { await navigator.clipboard.writeText(v); toast('Number copied'); } catch (e) { toast(v); } }
 function viewOrder() {
   const o = jget('mch_last_ss', null) || (() => { try { return JSON.parse(sessionStorage.getItem('mch_last')); } catch { return null; } })();
   if (!o) return `<div class="wrap page"><div class="empty"><h3>No recent order</h3><a class="btn" href="#/track">Track an order</a></div></div>`;
@@ -760,7 +815,7 @@ function render() {
   const { parts, q } = parse(), r = parts[0] || '';
   let v;
   if (r === '') v = viewHome(); else if (r === 'shop') v = viewShop(q); else if (r === 'product') v = viewProduct(parts[1]);
-  else if (r === 'wishlist') v = viewWish(); else if (r === 'checkout') v = viewCheckout(); else if (r === 'order') v = viewOrder();
+  else if (r === 'wishlist') v = viewWish(); else if (r === 'checkout') v = viewCheckout(); else if (r === 'pay') v = viewPay(); else if (r === 'order') v = viewOrder();
   else if (r === 'track') v = viewTrack(q); else if (r === 'page') v = viewPage(parts[1]); else v = viewHome();
   $('#app').innerHTML = shell(v);
   badges(); afterRender();
@@ -823,19 +878,20 @@ document.addEventListener('click', e => {
   }
   else if (a === 'cq') { const i = S.cart.find(x => x.k === t.dataset.k), p = S.prods.find(x => x.id === i.pid); i.qty = Math.max(1, Math.min(p ? p.stock : 99, i.qty + Number(t.dataset.d))); saveCart(); $('#drawer').innerHTML = drawerHtml(); }
   else if (a === 'rm') { S.cart = S.cart.filter(x => x.k !== t.dataset.k); saveCart(); $('#drawer').innerHTML = drawerHtml(); }
+  else if (a === 'saveqr') saveQr(t.dataset.pm); else if (a === 'copynum') copyNum(t.dataset.v);
   else if (typeof adminClick === 'function') adminClick(a, t, e);
 });
 $('#ov').addEventListener('click', closeAll);
 document.addEventListener('change', e => {
   const n = e.target.dataset && e.target.dataset.nav;
   if (n) { const q = parse().q; if (e.target.value) q.set(n, e.target.value); else q.delete(n); location.hash = '#/shop?' + q.toString(); }
-  if (e.target.name === 'pm') { S.payMethod = e.target.value; $$('.pay').forEach(l => l.classList.toggle('on', l.contains(e.target))); const s = S.set, m = e.target.value; const a = s['pay_' + m] || {}; $('#payinfo').innerHTML = m === 'cod' ? '' : `<div class="note" style="margin-top:10px">${a.number ? `Account: ${esc(a.number)}${a.title ? ' (' + esc(a.title) + ')' : ''}\n` : ''}${esc(a.instructions || '')}</div><div class="note" style="margin-top:10px">${esc(s.pay_notice || DEF.pay_notice)}</div><label style="margin-top:10px">Transaction ID<input name="ref" placeholder="Enter the transaction ID after paying"></label>`; }
+  if (e.target.name === 'pm') { S.payMethod = e.target.value; $$('.pay').forEach(l => l.classList.toggle('on', l.contains(e.target))); const se = $('#sumbox'); if (se) se.innerHTML = sumHtml(e.target.value); const bt = $('#placebtn'); if (bt) bt.textContent = e.target.value === 'cod' ? 'Confirm order' : 'Pay now'; }
 });
 let sqT; document.addEventListener('input', e => { if (e.target.id === 'sq') { clearTimeout(sqT); sqT = setTimeout(() => { const q = parse().q; if (e.target.value) q.set('q', e.target.value); else q.delete('q'); q.delete('focus'); history.replaceState(null, '', '#/shop?' + q.toString()); const l = $('#main'); const keep = e.target.value; $('#app').innerHTML = shell(viewShop(parse().q)); badges(); afterRender(); const i = $('#sq'); i.focus(); i.setSelectionRange(keep.length, keep.length); }, 250); } });
 document.addEventListener('submit', e => {
   const id = e.target.id; if (!id) return;
   e.preventDefault();
-  if (id === 'cof') placeOrder(e.target); else if (id === 'trf') doTrack(e.target); else if (typeof adminSubmit === 'function') adminSubmit(id, e.target);
+  if (id === 'cof') startCheckout(e.target); else if (id === 'payf') { const f = new FormData(e.target); submitOrder(readCo(), S.payMethod, String(f.get('ref') || '').trim(), e.target.slip.files[0], $('#paybtn')); } else if (id === 'trf') doTrack(e.target); else if (typeof adminSubmit === 'function') adminSubmit(id, e.target);
 });
 
 /* ============================================================
@@ -867,6 +923,7 @@ async function loadAdminData() {
   ]);
   A.orders = o.data || []; A.prods = p.data || []; A.cats = c.data || [];
   (s.data || []).forEach(r => { S.set[r.key] = r.value; });
+  A.priv = {}; try { const pv = await sb.from('private_settings').select('*'); (pv.data || []).forEach(r => { A.priv[r.key] = r.value; }); } catch (e) {}
 }
 let ordCh;
 function subscribeOrders() {
@@ -893,14 +950,15 @@ function adminRender() {
       ${A.denied ? '<p style="color:var(--bad)">This account is not authorized.</p>' : ''}<label>Email<input name="email" type="email" required autocomplete="username"></label><label>Password<input name="password" type="password" required autocomplete="current-password"></label>
       <button class="btn" type="submit">Sign in</button></form></div>`; return;
   }
-  const tabs = [['overview', 'Overview'], ['orders', 'Orders'], ['products', 'Products'], ['categories', 'Categories'], ['customers', 'Customers'], ['inventory', 'Inventory'], ['offers', 'Offers'], ['site', 'Website'], ['settings', 'Settings']];
-  const pend = ordCount('pending');
-  app.innerHTML = `<div class="ad"><header><div class="wrap in"><div class="logo"><span>MALIK<small>ADMIN</small></span></div><div style="display:flex;gap:8px"><a class="btn ghost sm" href="${location.pathname.replace(new RegExp('/' + ADMIN_PATH + '/?$'), '/') || '/'}#/" target="_blank" rel="noopener">View store</a><button class="btn ghost sm" data-act="alogout">Sign out</button></div></div></header>
-    <div class="tabs">${tabs.map(t => `<button class="tab ${A.tab === t[0] ? 'on' : ''}" data-act="atab" data-t="${t[0]}">${t[1]}${t[0] === 'orders' && pend ? `<b>${pend}</b>` : ''}</button>`).join('')}</div>
-    <div class="ap">${adminTab()}</div></div><div id="sheetroot"></div>`;
+  const tabs = [['overview', 'Overview'], ['orders', 'Orders'], ['products', 'Products'], ['categories', 'Categories'], ['customers', 'Customers'], ['inventory', 'Inventory'], ['offers', 'Offers'], ['payments', 'Payments'], ['notifs', 'Notifications'], ['site', 'Website'], ['settings', 'Settings']];
+  const pend = ordCount('pending'), cur = (tabs.find(t => t[0] === A.tab) || tabs[0])[1];
+  app.innerHTML = `<div class="ad"><header><div class="wrap in"><div style="display:flex;align-items:center;gap:8px"><button class="ib" data-act="amenu" aria-label="Open menu">${IC.menu}${pend ? `<span class="cnt">${pend}</span>` : ''}</button><div class="logo"><span>MALIK<small>ADMIN</small></span></div></div><div style="display:flex;gap:8px"><a class="btn ghost sm" href="${location.pathname.replace(new RegExp('/' + ADMIN_PATH + '/?$'), '/') || '/'}#/" target="_blank" rel="noopener">View store</a><button class="btn ghost sm" data-act="alogout">Sign out</button></div></div></header>
+    <aside id="adrawer" aria-label="Admin menu"><div class="adh"><span class="serif gold" style="font-size:1.2rem">Menu</span><button class="ib" data-act="close" aria-label="Close menu">${IC.x}</button></div>
+      ${tabs.map(t => `<button class="adl ${A.tab === t[0] ? 'on' : ''}" data-act="atab" data-t="${t[0]}">${t[1]}${t[0] === 'orders' && pend ? `<b>${pend}</b>` : ''}</button>`).join('')}</aside>
+    <div class="ap"><h2 class="serif" style="font-size:1.6rem;margin-bottom:14px">${cur}</h2>${adminTab()}</div></div><div id="sheetroot"></div>`;
 }
 function adminTab() {
-  return ({ overview: tOverview, orders: tOrders, products: tProducts, categories: tCategories, customers: tCustomers, inventory: tInventory, offers: tOffers, site: tSite, settings: tSettings }[A.tab] || tOverview)();
+  return ({ overview: tOverview, orders: tOrders, products: tProducts, categories: tCategories, customers: tCustomers, inventory: tInventory, offers: tOffers, site: tSite, settings: tSettings, payments: tPayments, notifs: tNotifs }[A.tab] || tOverview)();
 }
 function tOverview() {
   const rev = A.orders.filter(o => o.status !== 'cancelled').reduce((a, o) => a + Number(o.total), 0), low = A.prods.filter(p => p.stock <= 3).length;
@@ -927,7 +985,7 @@ function openOrder(id) {
     <div class="box" style="margin-bottom:12px"><b>${esc(o.customer_name)}</b><br><a class="gold" href="tel:${esc(o.phone)}">${esc(o.phone)}</a> &middot; <a class="gold" href="${waLink(o.phone, 'Hello ' + o.customer_name + ', this is Malik Cloth House about order ' + o.order_no + '.')}" target="_blank" rel="noopener">WhatsApp customer</a><br>${esc(o.address)}, ${esc(o.city)}${o.email ? '<br>' + esc(o.email) : ''}${o.notes ? '<br><i class="mut">Note: ' + esc(o.notes) + '</i>' : ''}</div>
     <div class="box" style="margin-bottom:12px">${(o.items || []).map(i => `<div class="row"><span>${esc(i.name)} ${[i.size, i.color].filter(Boolean).length ? '(' + [i.size, i.color].filter(Boolean).map(esc).join(', ') + ')' : ''} &times; ${i.qty}</span><span>${money(i.price * i.qty)}</span></div>`).join('')}
       <div class="row"><span>Delivery</span><span>${money(o.shipping)}</span></div><div class="row t"><span>Total</span><span>${money(o.total)}</span></div></div>
-    <div class="box f" style="margin-bottom:12px"><p><b>Payment:</b> ${o.payment_method}${o.payment_ref ? ' &middot; Transaction ID: <span class="gold">' + esc(o.payment_ref) + '</span>' : ''}</p>
+    <div class="box f" style="margin-bottom:12px"><p><b>Payment:</b> ${o.payment_method}${o.payment_ref ? ' &middot; Transaction ID: <span class="gold">' + esc(o.payment_ref) + '</span>' : ''}</p>${o.payment_slip ? `<button type="button" class="btn ghost sm" data-act="viewslip" data-p="${esc(o.payment_slip)}" style="justify-self:start">View payment slip</button><div id="slipbox"></div>` : (o.payment_method !== 'cod' ? '<p class="mut" style="font-size:.85rem">No slip uploaded.</p>' : '')}
       <label>Payment status<select id="o_ps">${PST.map(s => `<option ${o.payment_status === s ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
       <label>Order status<select id="o_st">${ST.map(s => `<option ${o.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select></label></div>
     <div style="display:flex;gap:10px"><button class="btn" data-act="osave" data-id="${o.id}">Save changes</button><button class="btn ghost" data-act="sheetx">Close</button></div>`);
@@ -1018,10 +1076,39 @@ function tSettings() {
     <div class="two"><label>WhatsApp 2 name<input name="w1n" value="${esc((w[1] || {}).name)}"></label><label>WhatsApp 2 number<input name="w1" value="${esc((w[1] || {}).number)}"></label></div>
     <label>Instagram link<input name="instagram" value="${esc(s.instagram)}"></label><label>TikTok link<input name="tiktok" value="${esc(s.tiktok)}"></label><label>Store address<input name="address" value="${esc(s.address)}"></label><label>Map link<input name="map_link" value="${esc(s.map_link)}"></label><div class="two"><label>Phone<input name="phone" value="${esc(s.phone)}"></label><label>Email<input name="email" value="${esc(s.email)}"></label></div>
     <h3 style="margin-top:8px">Shipping</h3><div class="two"><label>Delivery charge (Rs.)<input name="shipping_fee" type="number" min="0" value="${Number(s.shipping_fee) || 0}"></label><label>Free delivery above (Rs., 0 = never)<input name="free_shipping_over" type="number" min="0" value="${Number(s.free_shipping_over) || 0}"></label></div>
-    <h3 style="margin-top:8px">Payments</h3><label class="chk"><input type="checkbox" name="pay_cod" ${s.pay_cod !== false ? 'checked' : ''}> Cash on Delivery</label>
-    <label class="chk"><input type="checkbox" name="ep_on" ${ep.enabled ? 'checked' : ''}> EasyPaisa</label><div class="two"><label>EasyPaisa account title<input name="ep_t" value="${esc(ep.title)}"></label><label>EasyPaisa number<input name="ep_n" value="${esc(ep.number)}"></label></div><label>Notice shown to customers for EasyPaisa and JazzCash<textarea name="pay_notice">${esc(s.pay_notice || DEF.pay_notice)}</textarea></label><label>EasyPaisa instructions<textarea name="ep_i">${esc(ep.instructions)}</textarea></label>
-    <label class="chk"><input type="checkbox" name="jc_on" ${jc.enabled ? 'checked' : ''}> JazzCash</label><div class="two"><label>JazzCash account title<input name="jc_t" value="${esc(jc.title)}"></label><label>JazzCash number<input name="jc_n" value="${esc(jc.number)}"></label></div><label>JazzCash instructions<textarea name="jc_i">${esc(jc.instructions)}</textarea></label>
     <button class="btn" type="submit" style="justify-self:start">Save settings</button></form>`;
+}
+
+function qrBlock(k, m) {
+  const a = S.set['pay_' + m] || {};
+  return `<label class="chk"><input type="checkbox" name="${k}_on" ${a.enabled ? 'checked' : ''}> ${m === 'easypaisa' ? 'EasyPaisa' : 'JazzCash'} enabled</label>
+    <div class="two"><label>Account title<input name="${k}_t" value="${esc(a.title)}"></label><label>Account number<input name="${k}_n" value="${esc(a.number)}"></label></div>
+    <div><p class="mut" style="font-size:.85rem;margin-bottom:6px">QR code</p>${a.qr ? `<img src="${esc(a.qr)}" alt="" style="width:120px;border-radius:10px;background:#fff;padding:5px;margin-bottom:8px"><label class="chk"><input type="checkbox" name="${k}_qr_rm"> Remove this QR code</label>` : '<p class="mut" style="font-size:.85rem;margin-bottom:6px">No QR code yet.</p>'}<input type="file" name="${k}_qr" accept="image/*"></div>
+    <label>Extra instructions (optional)<textarea name="${k}_i">${esc(a.instructions)}</textarea></label>`;
+}
+function tPayments() {
+  const s = S.set;
+  return `<form id="apayf" class="box f"><h3>Payment methods</h3><label class="chk"><input type="checkbox" name="pay_cod" ${s.pay_cod !== false ? 'checked' : ''}> Cash on Delivery</label>
+    <h3 style="margin-top:8px">Free delivery for online payment</h3><label class="chk"><input type="checkbox" name="free_ship_digital" ${s.free_ship_digital ? 'checked' : ''}> Free delivery when the customer pays with EasyPaisa or JazzCash (not for Cash on Delivery)</label>
+    <label>Minimum order for free delivery (Rs., 0 = no minimum)<input name="free_ship_digital_min" type="number" min="0" value="${Number(s.free_ship_digital_min) || 0}"></label>
+    <h3 style="margin-top:8px">EasyPaisa account</h3>${qrBlock('ep', 'easypaisa')}
+    <h3 style="margin-top:8px">JazzCash account</h3>${qrBlock('jc', 'jazzcash')}
+    <label>Notice shown to customers on the payment page<textarea name="pay_notice">${esc(s.pay_notice || DEF.pay_notice)}</textarea></label>
+    <button class="btn" type="submit" id="apaybtn" style="justify-self:start">Save payment settings</button></form>`;
+}
+function tNotifs() {
+  const em = (A.priv || {}).notify_email || '';
+  return `<div class="box f"><h3>Order email notifications</h3>${em ? `<p>New orders are emailed to <b class="gold">${esc(em)}</b> <span class="pill paid">connected</span></p>` : '<p class="mut">No email connected yet.</p>'}
+    <p class="mut" style="font-size:.88rem">Step 1: enter your email and press Send code. Step 2: type the 6-digit code from your inbox. After that, every new order, with all details, arrives by email.</p>
+    <form id="nsend" class="f"><label>Your email<input name="email" type="email" required placeholder="you@gmail.com"></label><button class="btn sm" type="submit" style="justify-self:start">Send code</button></form>
+    <form id="nver" class="f"><label>6-digit code<input name="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" required></label><button class="btn sm" type="submit" style="justify-self:start">Verify and connect</button></form>
+    ${em ? '<button class="btn ghost sm" data-act="ntest" style="justify-self:start">Send test email</button>' : ''}</div>`;
+}
+async function callFn(body) {
+  const { data, error } = await sb.functions.invoke('order-email', { body });
+  if (error) { let m = error.message; try { const j = await error.context.json(); if (j && j.error) m = j.error; } catch (e) {} throw new Error(m); }
+  if (data && data.error) throw new Error(data.error);
+  return data;
 }
 function sheet(html) { $('#sheetroot').innerHTML = `<div class="sheet" data-act="sheetbg"><div class="in">${html}</div></div>`; }
 const closeSheet = () => { const r = $('#sheetroot'); if (r) r.innerHTML = ''; };
@@ -1035,7 +1122,8 @@ async function adminClick(a, t, e) {
   const id = t.dataset.id;
   if (a === 'sheetbg') { if (e.target === t) closeSheet(); return; }
   if (a === 'sheetx') return closeSheet();
-  if (a === 'atab') { A.tab = t.dataset.t; return adminRender(); }
+  if (a === 'amenu') { $('#adrawer').classList.add('open'); $('#ov').classList.add('open'); return; }
+  if (a === 'atab') { A.tab = t.dataset.t; closeAll(); window.scrollTo(0, 0); return adminRender(); }
   if (a === 'alogout') { await sb.auth.signOut(); A.ok = false; A.user = null; return adminRender(); }
   if (a === 'ofilter') { A.ofilter = t.dataset.v; return adminRender(); }
   if (a === 'aorder') return openOrder(id);
@@ -1051,6 +1139,8 @@ async function adminClick(a, t, e) {
   if (a === 'stsave') { const v = Number($('#st_' + id).value); const { error } = await sb.from('products').update({ stock: v }).eq('id', id); if (error) return toast(error.message, true); A.prods.find(p => p.id === id).stock = v; return toast('Stock updated'); }
   if (a === 'offclear') { if (!confirm('Remove sale prices from all products?')) return; const { error } = await sb.from('products').update({ sale_price: null }).not('id', 'is', null); if (error) return toast(error.message, true); A.prods.forEach(p => p.sale_price = null); toast('Discounts removed'); return adminRender(); }
   if (a === 'logodel') { if (!confirm('Remove your uploaded logo and use the default logo?')) return; const { error } = await sb.from('settings').delete().eq('key', 'logo_url'); if (error) return toast(error.message, true); S.set.logo_url = ''; toast('Logo removed'); return adminRender(); }
+  if (a === 'viewslip') { const box = $('#slipbox'); box.innerHTML = '<p class="mut">Loading...</p>'; const { data, error } = await sb.storage.from('slips').createSignedUrl(t.dataset.p, 600); if (error) { box.innerHTML = ''; return toast(error.message, true); } box.innerHTML = `<a href="${esc(data.signedUrl)}" target="_blank" rel="noopener"><img src="${esc(data.signedUrl)}" alt="Payment slip" style="max-width:100%;border-radius:10px;margin-top:10px"></a>`; return; }
+  if (a === 'ntest') { try { await callFn({ action: 'test' }); toast('Test email sent'); } catch (er) { toast(er.message, true); } return; }
   if (a === 'bndel') { const b = (S.set.banners || []).filter((_, i) => i !== Number(t.dataset.i)); if (await saveSettings({ banners: b })) adminRender(); return; }
 }
 async function adminSubmit(id, form) {
@@ -1087,10 +1177,21 @@ async function adminSubmit(id, form) {
     if (await saveSettings(obj)) { toast('Saved'); adminRender(); } return;
   }
   if (id === 'pagesf') { if (await saveSettings({ about: f.get('about'), shipping_info: f.get('shipping_info'), returns: f.get('returns'), privacy: f.get('privacy') })) toast('Pages saved'); return; }
+  if (id === 'notif') { const v = (f.get('notify_email') || '').trim(); const { error } = await sb.from('private_settings').upsert({ key: 'notify_email', value: v }); if (error) return toast(/private_settings/.test(error.message) ? 'Run the notification SQL in Supabase first.' : error.message, true); A.priv = A.priv || {}; A.priv.notify_email = v; return toast('Notification email saved'); }
+  if (id === 'apayf') {
+    const btn = $('#apaybtn'); btn.disabled = true; btn.textContent = 'Saving...';
+    try {
+      const mk = async k => { const m = k === 'ep' ? 'easypaisa' : 'jazzcash', old = S.set['pay_' + m] || {}; let qr = old.qr || ''; if (f.get(k + '_qr_rm')) qr = ''; const file = form[k + '_qr'].files[0]; if (file) qr = await uploadImage(file, 'qr'); return { enabled: !!f.get(k + '_on'), title: f.get(k + '_t'), number: f.get(k + '_n'), instructions: f.get(k + '_i'), qr }; };
+      const obj = { pay_cod: !!f.get('pay_cod'), free_ship_digital: !!f.get('free_ship_digital'), free_ship_digital_min: Number(f.get('free_ship_digital_min')) || 0, pay_notice: f.get('pay_notice'), pay_easypaisa: await mk('ep'), pay_jazzcash: await mk('jc') };
+      if (await saveSettings(obj)) { toast('Payment settings saved'); adminRender(); return; }
+    } catch (er) { toast(er.message || 'Could not save', true); }
+    btn.disabled = false; btn.textContent = 'Save payment settings'; return;
+  }
+  if (id === 'nsend') { try { await callFn({ action: 'send_code', email: f.get('email').trim() }); toast('Code sent. Check your inbox.'); } catch (er) { toast(er.message, true); } return; }
+  if (id === 'nver') { try { const r = await callFn({ action: 'verify_code', code: f.get('code').trim() }); A.priv = A.priv || {}; A.priv.notify_email = r.email; toast('Email connected'); adminRender(); } catch (er) { toast(er.message, true); } return; }
   if (id === 'setf') {
     const w = [0, 1].map(i => ({ name: f.get('w' + i + 'n'), number: f.get('w' + i) })).filter(x => x.number);
-    const obj = { whatsapp: w, instagram: f.get('instagram'), tiktok: f.get('tiktok'), address: f.get('address'), map_link: f.get('map_link'), phone: f.get('phone'), email: f.get('email'), shipping_fee: Number(f.get('shipping_fee')) || 0, free_shipping_over: Number(f.get('free_shipping_over')) || 0, pay_cod: !!f.get('pay_cod'), pay_notice: f.get('pay_notice'),
-      pay_easypaisa: { enabled: !!f.get('ep_on'), title: f.get('ep_t'), number: f.get('ep_n'), instructions: f.get('ep_i') }, pay_jazzcash: { enabled: !!f.get('jc_on'), title: f.get('jc_t'), number: f.get('jc_n'), instructions: f.get('jc_i') } };
+    const obj = { whatsapp: w, instagram: f.get('instagram'), tiktok: f.get('tiktok'), address: f.get('address'), map_link: f.get('map_link'), phone: f.get('phone'), email: f.get('email'), shipping_fee: Number(f.get('shipping_fee')) || 0, free_shipping_over: Number(f.get('free_shipping_over')) || 0 };
     if (await saveSettings(obj)) toast('Settings saved'); return;
   }
 }
