@@ -3,8 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Malik Cloth House | Premium Pakistani Clothing</title>
-<meta name="description" content="Malik Cloth House, Sadar Bazar, Kamalia. Men's, women's, unstitched and ready-to-wear clothing delivered across Pakistan.">
+<title>Malik Cloth House | Men's, Women's and Unstitched Clothing in Kamalia, Pakistan</title>
+<meta name="description" content="Malik Cloth House, Sadar Bazar, Kamalia. Shop men's, women's, unstitched, lawn, cotton, linen, winter and summer clothing online with delivery across Pakistan. Cash on Delivery, EasyPaisa and JazzCash.">
+<link rel="canonical" href="https://malikclothhouse.vercel.app/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Malik Cloth House">
+<meta property="og:title" content="Malik Cloth House | Premium Pakistani Clothing, Kamalia">
+<meta property="og:description" content="Men's, women's and unstitched clothing from Sadar Bazar, Kamalia, delivered across Pakistan.">
+<meta property="og:url" content="https://malikclothhouse.vercel.app/"><meta name="twitter:card" content="summary">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"ClothingStore","name":"Malik Cloth House","url":"https://malikclothhouse.vercel.app/","description":"Pakistani clothing store in Kamalia selling men's, women's and unstitched fabric with delivery across Pakistan.","address":{"@type":"PostalAddress","streetAddress":"Sadar Bazar, Near Ghanta Ghar","addressLocality":"Kamalia","addressCountry":"PK"},"sameAs":["https://www.instagram.com/mali.kclothhouse/","https://www.tiktok.com/@malik.cloth.house96"]}</script>
 <meta name="theme-color" content="#111111">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -410,7 +416,7 @@ body.t2 .setup{color:#f5f5f5}
     <div class="ibar"><i></i></div>
   </div>
 </div>
-<div id="app"></div>
+<div id="app"><noscript><h1>Malik Cloth House</h1><p>Men's, women's and unstitched clothing from Sadar Bazar, Near Ghanta Ghar, Kamalia, Pakistan. Delivery across Pakistan. Please enable JavaScript to shop.</p></noscript></div>
 <div id="ov"></div>
 <div id="toast" role="status" aria-live="polite"></div>
 
@@ -627,9 +633,9 @@ function viewHome() {
       <div><h4>Cash on Delivery</h4><p class="mut">Pay when your parcel arrives, or use EasyPaisa or JazzCash.</p></div>
       <div><h4>Delivery across Pakistan</h4><p class="mut">From Kamalia to your city, with order tracking.</p></div>
       <div><h4>Help on WhatsApp</h4><p class="mut">Ask about sizes, fabric or availability and get a reply from the shop.</p></div></div></div></section>
-    <section class="s"><div class="wrap"><div class="visit rv"><div><h2>Visit the shop in Kamalia</h2><p class="mut" style="margin-bottom:18px">${esc(s.address)}</p>
+    <section class="s"><div class="wrap"><div class="visit rv" style="grid-template-columns:1fr"><div><h2>Visit the shop in Kamalia</h2><p class="mut" style="margin-bottom:18px">${esc(s.address)}</p>
       <div class="soc"><a class="btn" href="${esc(s.map_link)}" target="_blank" rel="noopener">Get directions</a><a class="btn ghost" href="${esc(s.instagram)}" target="_blank" rel="noopener">Instagram</a><a class="btn ghost" href="${esc(s.tiktok)}" target="_blank" rel="noopener">TikTok</a></div></div>
-      <div class="serif gold" style="font-size:clamp(3rem,12vw,6rem);text-align:center;line-height:1">Since<br>Sadar Bazar</div></div></div></section>`;
+      </div></div></section>`;
 }
 function viewShop(q) {
   const cat = q.get('cat') || '', qs = (q.get('q') || '').toLowerCase(), sort = q.get('sort') || 'new', sale = q.get('sale') === '1', size = q.get('size') || '';
@@ -903,7 +909,7 @@ const ST = ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cance
 const PST = ['unpaid', 'pending_verification', 'paid'];
 
 async function adminInit() {
-  document.title = 'Admin | Malik Cloth House';
+  document.title = 'Admin | Malik Cloth House'; { const m = document.createElement('meta'); m.name = 'robots'; m.content = 'noindex, nofollow'; document.head.appendChild(m); }
   if (!sb) { A.loaded = true; return adminRender(); }
   const { data: { session } } = await sb.auth.getSession();
   if (session) await verifyAdmin(session.user);
