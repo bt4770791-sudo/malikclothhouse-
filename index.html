@@ -387,6 +387,9 @@ body.t2 .setup{color:#f5f5f5}
 .season.win{background:linear-gradient(150deg,#0e1a24,#27425a 70%,#6c8aa3)}
 .season h3,.season span{color:#fff}
 @media(min-width:760px){.season{min-height:170px}}
+.seasons{grid-template-columns:1fr 1fr}
+.season.all{grid-column:span 2;background:linear-gradient(150deg,#1d1d1d,#4a3d16 60%,#b08f2e)}
+@media(min-width:760px){.seasons{grid-template-columns:repeat(3,1fr)}.season.all{grid-column:auto}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}.rv{opacity:1;transform:none}.hl>span{transform:none}#intro{display:none}}
 
 /* premium motion */
@@ -528,7 +531,7 @@ function galHtml(p, sel) {
   return `<div class="main" data-act="zoom">${imgs.length ? `<img id="mainimg" src="${esc(imgs[i])}" alt="${esc(p.name)}${sel.color ? ' ' + esc(sel.color) : ''}">` : '<div class="pimg" style="height:100%"><div class="ph">M</div></div>'}</div>
     ${imgs.length > 1 ? `<div class="thumbs">${imgs.map((u, k) => `<img src="${esc(u)}" class="${k === i ? 'on' : ''}" data-act="thumb" data-i="${k}" alt="">`).join('')}</div>` : ''}`;
 }
-const SEASON_LABEL = { summer: 'Summer', winter: 'Winter', both: 'Summer and Winter' };
+const SEASON_LABEL = { winter: 'Winter', summer: 'Summer', both: 'All Season' };
 const seasonTxt = p => (p.season && SEASON_LABEL[p.season]) ? ' &middot; ' + SEASON_LABEL[p.season] : '';
 const topCats = () => S.cats.filter(c => !c.parent_id);
 const kids = id => S.cats.filter(c => c.parent_id === id);
@@ -604,7 +607,7 @@ function footer() {
   return `<footer><div class="wrap"><div class="cols">
     <div><div class="logo" style="margin-bottom:10px">${logoHtml()}</div><p class="mut" style="max-width:34ch;font-size:.92rem">${esc(s.address)}</p>
       <div class="soc" style="margin-top:14px"><a class="btn ghost sm" style="display:inline-flex" href="${esc(s.instagram)}" target="_blank" rel="noopener">Instagram</a><a class="btn ghost sm" style="display:inline-flex" href="${esc(s.tiktok)}" target="_blank" rel="noopener">TikTok</a></div></div>
-    <div><h4>Shop</h4><a href="#/shop">All products</a>${topCats().slice(0, 6).map(c => `<a href="#/shop?cat=${esc(c.slug)}">${esc(c.name)}</a>`).join('')}<a href="#/shop?season=summer">Summer</a><a href="#/shop?season=winter">Winter</a></div>
+    <div><h4>Shop</h4><a href="#/shop">All products</a><a href="#/shop?season=winter">Winter</a><a href="#/shop?season=summer">Summer</a><a href="#/shop?season=both">All Season</a>${topCats().slice(0, 6).map(c => `<a href="#/shop?cat=${esc(c.slug)}">${esc(c.name)}</a>`).join('')}</div>
     <div><h4>Help</h4><a href="#/track">Track order</a><a href="#/page/shipping">Shipping information</a><a href="#/page/returns">Returns and exchange</a><a href="#/page/privacy">Privacy policy</a></div>
     <div><h4>Contact</h4>${(s.whatsapp || []).map(w => `<a href="${waLink(w.number, 'Hello Malik Cloth House')}" target="_blank" rel="noopener">${esc(w.name)}: ${esc(w.number)}</a>`).join('')}<a href="${esc(s.map_link)}" target="_blank" rel="noopener">Find our store</a></div>
   </div><p class="copy">&copy; ${new Date().getFullYear()} Malik Cloth House. All rights reserved.</p></div></footer>`;
@@ -646,7 +649,7 @@ function viewHome() {
   </div></section>`;
   const marq = ['Men', 'Women', 'Unstitched', 'Ready to Wear', 'New Collections', 'Sale'];
   const m = marq.map(x => `<span>${x}</span><span>◆</span>`).join('');
-  const seasonsSec = `<section class="s"><div class="wrap"><div class="seasons rv"><a class="season sum" href="#/shop?season=summer"><h3>Summer</h3><span>Light and breathable, for hot days</span></a><a class="season win" href="#/shop?season=winter"><h3>Winter</h3><span>Warm and cozy, for cold days</span></a></div></div></section>`;
+  const seasonsSec = `<section class="s"><div class="wrap"><div class="seasons rv"><a class="season win" href="#/shop?season=winter"><h3>Winter</h3><span>Warm and cozy, for cold days</span></a><a class="season sum" href="#/shop?season=summer"><h3>Summer</h3><span>Light and breathable, for hot days</span></a><a class="season all" href="#/shop?season=both"><h3>All Season</h3><span>Comfortable all year round</span></a></div></div></section>`;
   const cats = S.cats.length ? `<section class="s"><div class="wrap"><div class="sh"><h2>Collections</h2><a href="#/shop">View all</a></div>
     <div class="cats rv">${topCats().slice(0, 7).map(c => `<a class="cat" href="#/shop?cat=${esc(c.slug)}">${c.image ? `<img loading="lazy" src="${esc(c.image)}" alt="">` : ''}<h3>${esc(c.name)}<span class="subs">${kids(c.id).map(k => esc(k.name)).join(', ')}</span></h3></a>`).join('')}</div></div></section>` : '';
   const block = (title, list, link) => `<section class="s"><div class="wrap"><div class="sh"><h2>${title}</h2>${link ? `<a href="${link}">See more</a>` : ''}</div><div class="rv">${gridOrEmpty(list, 'Coming soon')}</div></div></section>`;
@@ -663,15 +666,15 @@ function viewHome() {
 function viewShop(q) {
   const cat = q.get('cat') || '', qs = (q.get('q') || '').toLowerCase(), sort = q.get('sort') || 'new', sale = q.get('sale') === '1', size = q.get('size') || '';
   const c = S.cats.find(x => x.slug === cat);
-  const season = ['summer', 'winter'].includes(q.get('season')) ? q.get('season') : '';
+  const season = ['winter', 'summer', 'both'].includes(q.get('season')) ? q.get('season') : '', onlyNew = q.get('new') === '1';
   const cids = c ? [c.id, ...kids(c.id).map(k => k.id)] : [];
   const par = c && c.parent_id ? S.cats.find(x => x.id === c.parent_id) : c;
-  let list = S.prods.filter(p => (!c || cids.includes(p.category_id)) && (!season || p.season === season || p.season === 'both') && (!qs || (p.name + ' ' + (p.description || '')).toLowerCase().includes(qs)) && (!sale || onSale(p)) && (!size || (p.sizes || []).includes(size)));
+  let list = S.prods.filter(p => (!c || cids.includes(p.category_id)) && (!season || p.season === season || (season !== 'both' && p.season === 'both')) && (!onlyNew || p.is_new) && (!qs || (p.name + ' ' + (p.description || '')).toLowerCase().includes(qs)) && (!sale || onSale(p)) && (!size || (p.sizes || []).includes(size)));
   if (sort === 'low') list.sort((a, b) => eff(a) - eff(b)); else if (sort === 'high') list.sort((a, b) => eff(b) - eff(a));
   const sizes = [...new Set(S.prods.flatMap(p => p.sizes || []))];
   const set = (k, v) => { const n = new URLSearchParams(q); if (v) n.set(k, v); else n.delete(k); return '#/shop?' + n.toString(); };
-  return `<div class="wrap"><div class="pt"><h1>${sale ? 'Sale and offers' : c ? esc(c.name) + (season ? ' &middot; ' + SEASON_LABEL[season] : '') : season ? SEASON_LABEL[season] + ' collection' : 'Shop'}</h1></div>
-    <div class="chips"><a class="chip ${!cat && !sale ? 'on' : ''}" href="#/shop">All</a>${topCats().map(x => `<a class="chip ${par && par.id === x.id ? 'on' : ''}" href="${set('cat', x.slug)}">${esc(x.name)}</a>`).join('')}<a class="chip ${sale ? 'on' : ''}" href="${set('sale', sale ? '' : '1')}">Sale</a><a class="chip ${season === 'summer' ? 'on' : ''}" href="${set('season', season === 'summer' ? '' : 'summer')}">Summer</a><a class="chip ${season === 'winter' ? 'on' : ''}" href="${set('season', season === 'winter' ? '' : 'winter')}">Winter</a></div>
+  return `<div class="wrap"><div class="pt"><h1>${sale ? 'Sale and offers' : c ? esc(c.name) + (season ? ' &middot; ' + SEASON_LABEL[season] : '') : season ? SEASON_LABEL[season] + ' collection' : onlyNew ? 'New arrivals' : 'Shop'}</h1></div>
+    <div class="chips"><a class="chip ${!cat && !sale && !season && !onlyNew ? 'on' : ''}" href="#/shop">All</a>${['winter', 'summer', 'both'].map(k => `<a class="chip ${season === k ? 'on' : ''}" href="${set('season', season === k ? '' : k)}">${SEASON_LABEL[k]}</a>`).join('')}${topCats().map(x => `<a class="chip ${par && par.id === x.id ? 'on' : ''}" href="${set('cat', x.slug)}">${esc(x.name)}</a>`).join('')}<a class="chip ${onlyNew ? 'on' : ''}" href="${set('new', onlyNew ? '' : '1')}">New Arrivals</a><a class="chip ${sale ? 'on' : ''}" href="${set('sale', sale ? '' : '1')}">Sale</a></div>
     ${par && kids(par.id).length ? `<div class="chips subchips"><a class="chip ${c.id === par.id ? 'on' : ''}" href="${set('cat', par.slug)}">All ${esc(par.name)}</a>${kids(par.id).map(x => `<a class="chip ${c.id === x.id ? 'on' : ''}" href="${set('cat', x.slug)}">${esc(x.name)}</a>`).join('')}</div>` : ''}
     <div class="bar"><input id="sq" type="search" placeholder="Search products" value="${esc(q.get('q') || '')}" ${q.get('focus') ? 'autofocus' : ''}>
       <select data-nav="sort"><option value="new">Newest</option><option value="low" ${sort === 'low' ? 'selected' : ''}>Price: low to high</option><option value="high" ${sort === 'high' ? 'selected' : ''}>Price: high to low</option></select>
@@ -1035,7 +1038,7 @@ function productForm(id) {
   sheet(`<h3 style="font-size:1.4rem;margin-bottom:12px">${id ? 'Edit product' : 'Add product'}</h3><form id="pf" class="f" data-id="${id || ''}">
     <label>Name<input name="name" required value="${esc(p.name)}"></label>
     <label>Category<select name="category_id"><option value="">No category</option>${catOpt(p.category_id)}</select></label>
-    <label>Season<select name="season"><option value="none" ${(p.season || 'none') === 'none' ? 'selected' : ''}>No season</option><option value="summer" ${p.season === 'summer' ? 'selected' : ''}>Summer</option><option value="winter" ${p.season === 'winter' ? 'selected' : ''}>Winter</option><option value="both" ${p.season === 'both' ? 'selected' : ''}>Both seasons (Summer and Winter)</option></select></label>
+    <label>Season<select name="season"><option value="none" ${(p.season || 'none') === 'none' ? 'selected' : ''}>No season</option><option value="summer" ${p.season === 'summer' ? 'selected' : ''}>Summer</option><option value="winter" ${p.season === 'winter' ? 'selected' : ''}>Winter</option><option value="both" ${p.season === 'both' ? 'selected' : ''}>All Season (Summer and Winter)</option></select></label>
     <div class="two"><label>Price (Rs.)<input name="price" type="number" min="0" step="1" required value="${p.price}"></label><label>Sale price (optional)<input name="sale_price" type="number" min="0" step="1" value="${p.sale_price ?? ''}"></label></div>
     <div class="two"><label>Stock quantity<input name="stock" type="number" min="0" step="1" required value="${p.stock}"></label><label>Sizes (comma separated)<input name="sizes" placeholder="S, M, L, XL" value="${esc((p.sizes || []).join(', '))}"></label></div>
     <label>Colors (comma separated)<input name="colors" placeholder="Black, White, Navy Blue, Maroon (add as many as you need)" value="${esc((p.colors || []).join(', '))}"></label>
@@ -1073,7 +1076,7 @@ async function uploadImage(file, folder) {
   return sb.storage.from('media').getPublicUrl(path).data.publicUrl;
 }
 function tCategories() {
-  return `<form id="catf" class="box f" style="margin-bottom:16px"><h3>Add category</h3><div class="two"><label>Name<input name="name" required></label><label>Inside (optional)<select name="parent"><option value="">Main category</option>${catOpt('', true)}</select></label></div><label>Cover image (optional)<input type="file" name="img" accept="image/*"></label><button class="btn sm" type="submit" style="justify-self:start">Add category</button></form>
+  return `<div class="box" style="margin-bottom:16px"><h3>Permanent season groups</h3><p class="mut" style="font-size:.9rem;margin-top:4px">Winter, Summer and All Season are always shown first on the website. You do not need to create them. Choose the season in each product's <b>Season</b> box and it appears there automatically.</p></div><form id="catf" class="box f" style="margin-bottom:16px"><h3>Add category</h3><div class="two"><label>Name<input name="name" required></label><label>Inside (optional)<select name="parent"><option value="">Main category</option>${catOpt('', true)}</select></label></div><label>Cover image (optional)<input type="file" name="img" accept="image/*"></label><button class="btn sm" type="submit" style="justify-self:start">Add category</button></form>
     <div class="al">${[...A.cats].sort((a, b) => catLabel(a).localeCompare(catLabel(b))).map(c => `<div class="ar" style="grid-template-columns:1fr auto;align-items:center;${c.parent_id ? 'margin-left:18px' : ''}"><div><b>${esc(c.name)}</b> ${c.active ? '' : '<span class="pill">hidden</span>'}<br><span class="mut" style="font-size:.82rem">${c.parent_id ? 'in ' + esc((A.cats.find(x => x.id === c.parent_id) || {}).name) + ' &middot; ' : ''}${A.prods.filter(p => p.category_id === c.id).length} products</span></div><div style="display:flex;gap:6px"><button class="btn ghost sm" data-act="ctog" data-id="${c.id}">${c.active ? 'Hide' : 'Show'}</button><button class="btn danger sm" data-act="cdel" data-id="${c.id}">Delete</button></div></div>`).join('') || '<div class="empty">No categories yet. Use the button below to add Men, Women and Unstitched Fabric with their types.</div>'}</div>
     <button class="btn ghost" style="margin-top:12px" data-act="cseed">${A.cats.length ? 'Add suggested categories again' : 'Add suggested categories'}</button>`;
 }
