@@ -379,6 +379,14 @@ body.t2 .setup{color:#f5f5f5}
 .adl.on{background:var(--gold);color:#111;font-weight:600}
 .adl b{background:var(--bad);color:#fff;border-radius:99px;padding:0 7px;font-size:.74rem}
 .ad .tabs{display:none}
+.seasons{display:grid;gap:12px;grid-template-columns:1fr 1fr}
+.season{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:18px;padding:22px 18px;min-height:130px;display:flex;flex-direction:column;justify-content:flex-end;transition:transform .35s,border-color .35s}
+.season:hover{transform:translateY(-4px);border-color:var(--gold)}
+.season h3{font-size:1.6rem}.season span{font-size:.82rem;color:#d9d9d9;margin-top:2px}
+.season.sum{background:linear-gradient(150deg,#3a2c0a,#a8842a 70%,#e3c46a)}
+.season.win{background:linear-gradient(150deg,#0e1a24,#27425a 70%,#6c8aa3)}
+.season h3,.season span{color:#fff}
+@media(min-width:760px){.season{min-height:170px}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}.rv{opacity:1;transform:none}.hl>span{transform:none}#intro{display:none}}
 
 /* premium motion */
@@ -431,12 +439,24 @@ const CONFIG = {
 const CONNECTED = !/PASTE_YOUR/.test(CONFIG.SUPABASE_URL + CONFIG.SUPABASE_KEY);
 /* Admin login lives only in this browser tab (sessionStorage). Closing the tab signs the admin out. */
 try { Object.keys(localStorage).filter(k => /^sb-.*-auth-token/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (e) {}
-const sb = CONNECTED && window.supabase ? window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY, { auth: { storage: window.sessionStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } }) : null;
+/* If the browser or network cannot reach supabase.co directly, requests are sent through this site (/sb) instead. */
+const DIRECT = CONFIG.SUPABASE_URL.replace(/\/+$/, ''), PROXY = location.origin + '/sb', CAN_PROXY = /^https?:/.test(location.protocol);
+let useProxy = false; try { useProxy = CAN_PROXY && sessionStorage.getItem('mch_proxy') === '1'; } catch (e) {}
+const toProxy = u => (typeof u === 'string' && u.startsWith(DIRECT)) ? PROXY + u.slice(DIRECT.length) : u;
+async function smartFetch(input, init) {
+  const isReq = typeof Request !== 'undefined' && input instanceof Request, url = isReq ? input.url : String(input);
+  if (!CAN_PROXY || !url.startsWith(DIRECT)) return fetch(input, init);
+  const viaProxy = () => fetch(isReq ? new Request(toProxy(url), input.clone()) : toProxy(url), init);
+  if (useProxy) return viaProxy();
+  try { return await fetch(isReq ? input.clone() : input, init); }
+  catch (e) { try { const r = await viaProxy(); useProxy = true; try { sessionStorage.setItem('mch_proxy', '1'); } catch (_) {} return r; } catch (e2) { throw e; } }
+}
+const sb = CONNECTED && window.supabase ? window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY, { auth: { storage: window.sessionStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }, global: { fetch: smartFetch } }) : null;
 
 /* ---------- helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const esc = s => (useProxy ? toProxy(String(s ?? '')) : String(s ?? '')).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money = n => 'Rs. ' + Math.round(Number(n) || 0).toLocaleString('en-PK');
 const jget = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } };
 const jset = (k, v) => localStorage.setItem(k, JSON.stringify(v));
@@ -508,6 +528,8 @@ function galHtml(p, sel) {
   return `<div class="main" data-act="zoom">${imgs.length ? `<img id="mainimg" src="${esc(imgs[i])}" alt="${esc(p.name)}${sel.color ? ' ' + esc(sel.color) : ''}">` : '<div class="pimg" style="height:100%"><div class="ph">M</div></div>'}</div>
     ${imgs.length > 1 ? `<div class="thumbs">${imgs.map((u, k) => `<img src="${esc(u)}" class="${k === i ? 'on' : ''}" data-act="thumb" data-i="${k}" alt="">`).join('')}</div>` : ''}`;
 }
+const SEASON_LABEL = { summer: 'Summer', winter: 'Winter', both: 'Summer and Winter' };
+const seasonTxt = p => (p.season && SEASON_LABEL[p.season]) ? ' &middot; ' + SEASON_LABEL[p.season] : '';
 const topCats = () => S.cats.filter(c => !c.parent_id);
 const kids = id => S.cats.filter(c => c.parent_id === id);
 const catName = id => (S.cats.find(c => c.id === id) || {}).name || '';
@@ -582,7 +604,7 @@ function footer() {
   return `<footer><div class="wrap"><div class="cols">
     <div><div class="logo" style="margin-bottom:10px">${logoHtml()}</div><p class="mut" style="max-width:34ch;font-size:.92rem">${esc(s.address)}</p>
       <div class="soc" style="margin-top:14px"><a class="btn ghost sm" style="display:inline-flex" href="${esc(s.instagram)}" target="_blank" rel="noopener">Instagram</a><a class="btn ghost sm" style="display:inline-flex" href="${esc(s.tiktok)}" target="_blank" rel="noopener">TikTok</a></div></div>
-    <div><h4>Shop</h4><a href="#/shop">All products</a>${topCats().slice(0, 6).map(c => `<a href="#/shop?cat=${esc(c.slug)}">${esc(c.name)}</a>`).join('')}</div>
+    <div><h4>Shop</h4><a href="#/shop">All products</a>${topCats().slice(0, 6).map(c => `<a href="#/shop?cat=${esc(c.slug)}">${esc(c.name)}</a>`).join('')}<a href="#/shop?season=summer">Summer</a><a href="#/shop?season=winter">Winter</a></div>
     <div><h4>Help</h4><a href="#/track">Track order</a><a href="#/page/shipping">Shipping information</a><a href="#/page/returns">Returns and exchange</a><a href="#/page/privacy">Privacy policy</a></div>
     <div><h4>Contact</h4>${(s.whatsapp || []).map(w => `<a href="${waLink(w.number, 'Hello Malik Cloth House')}" target="_blank" rel="noopener">${esc(w.name)}: ${esc(w.number)}</a>`).join('')}<a href="${esc(s.map_link)}" target="_blank" rel="noopener">Find our store</a></div>
   </div><p class="copy">&copy; ${new Date().getFullYear()} Malik Cloth House. All rights reserved.</p></div></footer>`;
@@ -624,10 +646,11 @@ function viewHome() {
   </div></section>`;
   const marq = ['Men', 'Women', 'Unstitched', 'Ready to Wear', 'New Collections', 'Sale'];
   const m = marq.map(x => `<span>${x}</span><span>◆</span>`).join('');
+  const seasonsSec = `<section class="s"><div class="wrap"><div class="seasons rv"><a class="season sum" href="#/shop?season=summer"><h3>Summer</h3><span>Light and breathable, for hot days</span></a><a class="season win" href="#/shop?season=winter"><h3>Winter</h3><span>Warm and cozy, for cold days</span></a></div></div></section>`;
   const cats = S.cats.length ? `<section class="s"><div class="wrap"><div class="sh"><h2>Collections</h2><a href="#/shop">View all</a></div>
     <div class="cats rv">${topCats().slice(0, 7).map(c => `<a class="cat" href="#/shop?cat=${esc(c.slug)}">${c.image ? `<img loading="lazy" src="${esc(c.image)}" alt="">` : ''}<h3>${esc(c.name)}<span class="subs">${kids(c.id).map(k => esc(k.name)).join(', ')}</span></h3></a>`).join('')}</div></div></section>` : '';
   const block = (title, list, link) => `<section class="s"><div class="wrap"><div class="sh"><h2>${title}</h2>${link ? `<a href="${link}">See more</a>` : ''}</div><div class="rv">${gridOrEmpty(list, 'Coming soon')}</div></div></section>`;
-  return hero + `<div class="marq"><div>${m}${m}${m}${m}</div></div>` + cats +
+  return hero + `<div class="marq"><div>${m}${m}${m}${m}</div></div>` + seasonsSec + cats +
     (feat.length ? block('Featured', feat, '#/shop') : '') + block('New arrivals', news.length ? news : P.slice(0, 8), '#/shop') + (best.length ? block('Best sellers', best, '#/shop') : '') +
     `<section class="s"><div class="wrap"><div class="trust rv">
       <div><h4>Cash on Delivery</h4><p class="mut">Pay when your parcel arrives, or use EasyPaisa or JazzCash.</p></div>
@@ -640,14 +663,15 @@ function viewHome() {
 function viewShop(q) {
   const cat = q.get('cat') || '', qs = (q.get('q') || '').toLowerCase(), sort = q.get('sort') || 'new', sale = q.get('sale') === '1', size = q.get('size') || '';
   const c = S.cats.find(x => x.slug === cat);
+  const season = ['summer', 'winter'].includes(q.get('season')) ? q.get('season') : '';
   const cids = c ? [c.id, ...kids(c.id).map(k => k.id)] : [];
   const par = c && c.parent_id ? S.cats.find(x => x.id === c.parent_id) : c;
-  let list = S.prods.filter(p => (!c || cids.includes(p.category_id)) && (!qs || (p.name + ' ' + (p.description || '')).toLowerCase().includes(qs)) && (!sale || onSale(p)) && (!size || (p.sizes || []).includes(size)));
+  let list = S.prods.filter(p => (!c || cids.includes(p.category_id)) && (!season || p.season === season || p.season === 'both') && (!qs || (p.name + ' ' + (p.description || '')).toLowerCase().includes(qs)) && (!sale || onSale(p)) && (!size || (p.sizes || []).includes(size)));
   if (sort === 'low') list.sort((a, b) => eff(a) - eff(b)); else if (sort === 'high') list.sort((a, b) => eff(b) - eff(a));
   const sizes = [...new Set(S.prods.flatMap(p => p.sizes || []))];
   const set = (k, v) => { const n = new URLSearchParams(q); if (v) n.set(k, v); else n.delete(k); return '#/shop?' + n.toString(); };
-  return `<div class="wrap"><div class="pt"><h1>${sale ? 'Sale and offers' : c ? esc(c.name) : 'Shop'}</h1></div>
-    <div class="chips"><a class="chip ${!cat && !sale ? 'on' : ''}" href="#/shop">All</a>${topCats().map(x => `<a class="chip ${par && par.id === x.id ? 'on' : ''}" href="${set('cat', x.slug)}">${esc(x.name)}</a>`).join('')}<a class="chip ${sale ? 'on' : ''}" href="${set('sale', sale ? '' : '1')}">Sale</a></div>
+  return `<div class="wrap"><div class="pt"><h1>${sale ? 'Sale and offers' : c ? esc(c.name) + (season ? ' &middot; ' + SEASON_LABEL[season] : '') : season ? SEASON_LABEL[season] + ' collection' : 'Shop'}</h1></div>
+    <div class="chips"><a class="chip ${!cat && !sale ? 'on' : ''}" href="#/shop">All</a>${topCats().map(x => `<a class="chip ${par && par.id === x.id ? 'on' : ''}" href="${set('cat', x.slug)}">${esc(x.name)}</a>`).join('')}<a class="chip ${sale ? 'on' : ''}" href="${set('sale', sale ? '' : '1')}">Sale</a><a class="chip ${season === 'summer' ? 'on' : ''}" href="${set('season', season === 'summer' ? '' : 'summer')}">Summer</a><a class="chip ${season === 'winter' ? 'on' : ''}" href="${set('season', season === 'winter' ? '' : 'winter')}">Winter</a></div>
     ${par && kids(par.id).length ? `<div class="chips subchips"><a class="chip ${c.id === par.id ? 'on' : ''}" href="${set('cat', par.slug)}">All ${esc(par.name)}</a>${kids(par.id).map(x => `<a class="chip ${c.id === x.id ? 'on' : ''}" href="${set('cat', x.slug)}">${esc(x.name)}</a>`).join('')}</div>` : ''}
     <div class="bar"><input id="sq" type="search" placeholder="Search products" value="${esc(q.get('q') || '')}" ${q.get('focus') ? 'autofocus' : ''}>
       <select data-nav="sort"><option value="new">Newest</option><option value="low" ${sort === 'low' ? 'selected' : ''}>Price: low to high</option><option value="high" ${sort === 'high' ? 'selected' : ''}>Price: high to low</option></select>
@@ -664,7 +688,7 @@ function viewProduct(id) {
   const msg = `Hello Malik Cloth House, I am interested in "${p.name}" (${money(eff(p))}). Is it available?`;
   return `<div class="wrap"><div class="pd">
     <div class="gal" id="gal">${galHtml(p, sel)}</div>
-    <div><p class="mut">${esc(catName(p.category_id))}</p><h1>${esc(p.name)}</h1>
+    <div><p class="mut">${esc(catName(p.category_id))}${seasonTxt(p)}</p><h1>${esc(p.name)}</h1>
       <div class="price" style="font-size:1.5rem;margin:8px 0">${money(eff(p))}${onSale(p) ? `<s>${money(p.price)}</s>` : ''}</div>
       <p class="${p.stock > 0 ? 'mut' : ''}" style="${p.stock <= 0 ? 'color:var(--bad)' : ''}">${p.stock <= 0 ? 'Sold out' : p.stock <= 5 ? `Only ${p.stock} left` : 'In stock'}</p>
       ${(p.sizes || []).length ? `<div class="opt"><h4>Size</h4><div class="opts">${p.sizes.map(z => `<button class="o ${sel.size === z ? 'on' : ''}" data-act="opt" data-k="size" data-v="${esc(z)}" data-id="${id}">${esc(z)}</button>`).join('')}</div></div>` : ''}
@@ -999,7 +1023,7 @@ function openOrder(id) {
 function tProducts() {
   return `<div style="display:flex;justify-content:space-between;margin-bottom:14px"><h3>Products (${A.prods.length})</h3><button class="btn sm" data-act="pedit" data-id="">Add product</button></div>
     <div class="al">${A.prods.map(p => `<div class="ar" style="grid-template-columns:64px 1fr auto;align-items:center">${coverImg(p) ? `<img src="${esc(coverImg(p))}" style="width:64px;height:80px;object-fit:cover;border-radius:10px" alt="">` : '<div style="width:64px;height:80px;background:#222;border-radius:10px"></div>'}
-      <div><b>${esc(p.name)}</b> ${p.active ? '' : '<span class="pill">hidden</span>'}<br><span class="gold">${money(eff(p))}</span> <span class="mut" style="font-size:.82rem">&middot; stock ${p.stock} &middot; ${esc(catName2(p.category_id))}</span></div>
+      <div><b>${esc(p.name)}</b> ${p.active ? '' : '<span class="pill">hidden</span>'}<br><span class="gold">${money(eff(p))}</span> <span class="mut" style="font-size:.82rem">&middot; stock ${p.stock} &middot; ${esc(catName2(p.category_id))}${seasonTxt(p)}</span></div>
       <div style="display:grid;gap:6px"><button class="btn ghost sm" data-act="pedit" data-id="${p.id}">Edit</button><button class="btn danger sm" data-act="pdel" data-id="${p.id}">Delete</button></div></div>`).join('') || '<div class="empty"><h3>No products yet</h3><p>Add your first product with photos.</p></div>'}</div>`;
 }
 const catName2 = id => { const c = A.cats.find(c => c.id === id); return c ? catLabel(c) : 'No category'; };
@@ -1011,6 +1035,7 @@ function productForm(id) {
   sheet(`<h3 style="font-size:1.4rem;margin-bottom:12px">${id ? 'Edit product' : 'Add product'}</h3><form id="pf" class="f" data-id="${id || ''}">
     <label>Name<input name="name" required value="${esc(p.name)}"></label>
     <label>Category<select name="category_id"><option value="">No category</option>${catOpt(p.category_id)}</select></label>
+    <label>Season<select name="season"><option value="none" ${(p.season || 'none') === 'none' ? 'selected' : ''}>No season</option><option value="summer" ${p.season === 'summer' ? 'selected' : ''}>Summer</option><option value="winter" ${p.season === 'winter' ? 'selected' : ''}>Winter</option><option value="both" ${p.season === 'both' ? 'selected' : ''}>Both seasons (Summer and Winter)</option></select></label>
     <div class="two"><label>Price (Rs.)<input name="price" type="number" min="0" step="1" required value="${p.price}"></label><label>Sale price (optional)<input name="sale_price" type="number" min="0" step="1" value="${p.sale_price ?? ''}"></label></div>
     <div class="two"><label>Stock quantity<input name="stock" type="number" min="0" step="1" required value="${p.stock}"></label><label>Sizes (comma separated)<input name="sizes" placeholder="S, M, L, XL" value="${esc((p.sizes || []).join(', '))}"></label></div>
     <label>Colors (comma separated)<input name="colors" placeholder="Black, White, Navy Blue, Maroon (add as many as you need)" value="${esc((p.colors || []).join(', '))}"></label>
@@ -1158,7 +1183,7 @@ async function adminSubmit(id, form) {
   }
   if (id === 'pf') {
     const btn = $('#psave'); btn.disabled = true; btn.textContent = 'Saving...';
-    const row = { name: f.get('name').trim(), category_id: f.get('category_id') || null, price: Number(f.get('price')), sale_price: f.get('sale_price') ? Number(f.get('sale_price')) : null, stock: Number(f.get('stock')), sizes: csv(f.get('sizes')), colors: csvc(f.get('colors')), description: f.get('description'), images: A.pimgs, color_hex: Object.fromEntries(csvc(f.get('colors')).map(c => [c, A.chex[c] || guessHex(c)]).filter(([, v]) => v)), color_images: Object.fromEntries(csvc(f.get('colors')).map(c => [c, A.cimgs[c] || []]).filter(([, v]) => v.length)), active: !!f.get('active'), featured: !!f.get('featured'), is_new: !!f.get('is_new'), best_seller: !!f.get('best_seller') };
+    const row = { name: f.get('name').trim(), category_id: f.get('category_id') || null, season: f.get('season') || 'none', price: Number(f.get('price')), sale_price: f.get('sale_price') ? Number(f.get('sale_price')) : null, stock: Number(f.get('stock')), sizes: csv(f.get('sizes')), colors: csvc(f.get('colors')), description: f.get('description'), images: A.pimgs, color_hex: Object.fromEntries(csvc(f.get('colors')).map(c => [c, A.chex[c] || guessHex(c)]).filter(([, v]) => v)), color_images: Object.fromEntries(csvc(f.get('colors')).map(c => [c, A.cimgs[c] || []]).filter(([, v]) => v.length)), active: !!f.get('active'), featured: !!f.get('featured'), is_new: !!f.get('is_new'), best_seller: !!f.get('best_seller') };
     const pid = form.dataset.id;
     const { error } = pid ? await sb.from('products').update(row).eq('id', pid) : await sb.from('products').insert(row);
     if (error) { btn.disabled = false; btn.textContent = 'Save product'; return toast(/color_hex|color_images/.test(error.message) ? 'One-time database update needed. Run the color SQL in Supabase SQL Editor, then save again.' : error.message, true); }
