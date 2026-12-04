@@ -12,6 +12,10 @@
 <meta property="og:url" content="https://malikclothhouse.vercel.app/"><meta name="twitter:card" content="summary">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"ClothingStore","name":"Malik Cloth House","url":"https://malikclothhouse.vercel.app/","description":"Pakistani clothing store in Kamalia selling men's, women's and unstitched fabric with delivery across Pakistan.","address":{"@type":"PostalAddress","streetAddress":"Sadar Bazar, Near Ghanta Ghar","addressLocality":"Kamalia","addressCountry":"PK"},"sameAs":["https://www.instagram.com/mali.kclothhouse/","https://www.tiktok.com/@malik.cloth.house96"]}</script>
 <meta name="theme-color" content="#111111">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Malik Cloth"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&display=swap" rel="stylesheet">
@@ -391,6 +395,11 @@ body.t2 .setup{color:#f5f5f5}
 .season.all{grid-column:span 2;background:linear-gradient(150deg,#1d1d1d,#4a3d16 60%,#b08f2e)}
 @media(min-width:760px){.seasons{grid-template-columns:repeat(3,1fr)}.season.all{grid-column:auto}}
 .fl{font-size:.72rem;letter-spacing:.16em;text-transform:uppercase;color:var(--mut);margin:2px 2px 8px}
+.instbtn{display:none!important}body.canint .instbtn{display:block!important}
+#pwa{position:fixed;left:12px;right:84px;bottom:14px;z-index:70;display:flex;align-items:center;gap:10px;background:var(--ink);color:var(--off);border:1px solid var(--gold);border-radius:14px;padding:10px 10px 10px 12px;box-shadow:0 10px 30px rgba(0,0,0,.45);animation:fadeup .5s}
+#pwa img{width:40px;height:40px;border-radius:10px;flex:none}
+#pwa div{flex:1;min-width:0;line-height:1.25}#pwa b{display:block;font-size:.86rem}#pwa span{font-size:.74rem;color:var(--mut)}
+#pwa .ib{width:30px;height:30px;font-size:1.3rem;flex:none}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}.rv{opacity:1;transform:none}.hl>span{transform:none}#intro{display:none}}
 
 /* premium motion */
@@ -609,7 +618,7 @@ function footer() {
     <div><div class="logo" style="margin-bottom:10px">${logoHtml()}</div><p class="mut" style="max-width:34ch;font-size:.92rem">${esc(s.address)}</p>
       <div class="soc" style="margin-top:14px"><a class="btn ghost sm" style="display:inline-flex" href="${esc(s.instagram)}" target="_blank" rel="noopener">Instagram</a><a class="btn ghost sm" style="display:inline-flex" href="${esc(s.tiktok)}" target="_blank" rel="noopener">TikTok</a></div></div>
     <div><h4>Shop</h4><a href="#/shop">All products</a><a href="#/shop?season=winter">Winter</a><a href="#/shop?season=summer">Summer</a><a href="#/shop?season=both">All Season</a>${topCats().slice(0, 6).map(c => `<a href="#/shop?cat=${esc(c.slug)}">${esc(c.name)}</a>`).join('')}</div>
-    <div><h4>Help</h4><a href="#/track">Track order</a><a href="#/page/shipping">Shipping information</a><a href="#/page/returns">Returns and exchange</a><a href="#/page/privacy">Privacy policy</a></div>
+    <div><h4>Help</h4><a href="#/track">Track order</a><a href="javascript:void(0)" class="instbtn" data-act="install">Install app</a><a href="#/page/shipping">Shipping information</a><a href="#/page/returns">Returns and exchange</a><a href="#/page/privacy">Privacy policy</a></div>
     <div><h4>Contact</h4>${(s.whatsapp || []).map(w => `<a href="${waLink(w.number, 'Hello Malik Cloth House')}" target="_blank" rel="noopener">${esc(w.name)}: ${esc(w.number)}</a>`).join('')}<a href="${esc(s.map_link)}" target="_blank" rel="noopener">Find our store</a></div>
   </div><p class="copy">&copy; ${new Date().getFullYear()} Malik Cloth House. All rights reserved.</p></div></footer>`;
 }
@@ -914,6 +923,7 @@ document.addEventListener('click', e => {
   }
   else if (a === 'cq') { const i = S.cart.find(x => x.k === t.dataset.k), p = S.prods.find(x => x.id === i.pid); i.qty = Math.max(1, Math.min(p ? p.stock : 99, i.qty + Number(t.dataset.d))); saveCart(); $('#drawer').innerHTML = drawerHtml(); }
   else if (a === 'rm') { S.cart = S.cart.filter(x => x.k !== t.dataset.k); saveCart(); $('#drawer').innerHTML = drawerHtml(); }
+  else if (a === 'install') { e.preventDefault(); installApp(); } else if (a === 'pwax') { try { localStorage.setItem('mch_pwa_x', Date.now()); } catch (_) {} $('#pwa')?.remove(); }
   else if (a === 'saveqr') saveQr(t.dataset.pm); else if (a === 'copynum') copyNum(t.dataset.v);
   else if (typeof adminClick === 'function') adminClick(a, t, e);
 });
@@ -1254,6 +1264,32 @@ document.addEventListener('change', async e => {
 (function () { const bar = document.createElement('div'); bar.id = 'prog'; document.body.appendChild(bar);
   const f = () => { const h = document.documentElement, m = h.scrollHeight - h.clientHeight; bar.style.width = (m > 0 ? h.scrollTop / m * 100 : 0) + '%'; const t = $('header.top'); if (t) t.classList.toggle('sc', h.scrollTop > 30); };
   window.addEventListener('scroll', f, { passive: true }); window.addEventListener('hashchange', () => setTimeout(f, 50)); })();
+
+
+/* ---------- install as an app (PWA) ---------- */
+let deferredPrompt = null;
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
+if (CAN_PROXY && 'serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+if (isIOS && !isStandalone()) document.body.classList.add('canint');
+function maybeBanner() {
+  if (isAdminRoute() || isStandalone()) return;
+  try { if (Date.now() - Number(localStorage.getItem('mch_pwa_x') || 0) < 7 * 864e5) return; } catch (_) {}
+  setTimeout(() => {
+    if ($('#pwa') || isAdminRoute() || (!deferredPrompt && !isIOS)) return;
+    const b = document.createElement('div'); b.id = 'pwa';
+    b.innerHTML = '<img src="/icon-192.png" alt=""><div><b>Install Malik Cloth House</b><span>Shop faster from your home screen</span></div><button class="btn sm" data-act="install">Install</button><button class="ib" data-act="pwax" aria-label="Close">&times;</button>';
+    document.body.appendChild(b);
+  }, 7000);
+}
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredPrompt = e; document.body.classList.add('canint'); maybeBanner(); });
+if (isIOS) maybeBanner();
+window.addEventListener('appinstalled', () => { deferredPrompt = null; document.body.classList.remove('canint'); $('#pwa')?.remove(); toast('App installed'); });
+async function installApp() {
+  if (deferredPrompt) { deferredPrompt.prompt(); try { await deferredPrompt.userChoice; } catch (_) {} deferredPrompt = null; document.body.classList.remove('canint'); $('#pwa')?.remove(); }
+  else if (isIOS) { toast('Tap the Share button, then choose Add to Home Screen'); $('#pwa')?.remove(); }
+  else toast('Open the browser menu and choose Install app or Add to Home screen');
+}
 
 /* ---------- start ---------- */
 (async function start() {
