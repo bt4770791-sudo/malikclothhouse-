@@ -390,6 +390,7 @@ body.t2 .setup{color:#f5f5f5}
 .seasons{grid-template-columns:1fr 1fr}
 .season.all{grid-column:span 2;background:linear-gradient(150deg,#1d1d1d,#4a3d16 60%,#b08f2e)}
 @media(min-width:760px){.seasons{grid-template-columns:repeat(3,1fr)}.season.all{grid-column:auto}}
+.fl{font-size:.72rem;letter-spacing:.16em;text-transform:uppercase;color:var(--mut);margin:2px 2px 8px}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}.rv{opacity:1;transform:none}.hl>span{transform:none}#intro{display:none}}
 
 /* premium motion */
@@ -672,10 +673,12 @@ function viewShop(q) {
   let list = S.prods.filter(p => (!c || cids.includes(p.category_id)) && (!season || p.season === season || (season !== 'both' && p.season === 'both')) && (!onlyNew || p.is_new) && (!qs || (p.name + ' ' + (p.description || '')).toLowerCase().includes(qs)) && (!sale || onSale(p)) && (!size || (p.sizes || []).includes(size)));
   if (sort === 'low') list.sort((a, b) => eff(a) - eff(b)); else if (sort === 'high') list.sort((a, b) => eff(b) - eff(a));
   const sizes = [...new Set(S.prods.flatMap(p => p.sizes || []))];
+  const mk = o => { const n = new URLSearchParams(q); for (const [k, v] of Object.entries(o)) { if (v) n.set(k, v); else n.delete(k); } n.delete('focus'); return '#/shop?' + n.toString(); };
   const set = (k, v) => { const n = new URLSearchParams(q); if (v) n.set(k, v); else n.delete(k); return '#/shop?' + n.toString(); };
   return `<div class="wrap"><div class="pt"><h1>${sale ? 'Sale and offers' : c ? esc(c.name) + (season ? ' &middot; ' + SEASON_LABEL[season] : '') : season ? SEASON_LABEL[season] + ' collection' : onlyNew ? 'New arrivals' : 'Shop'}</h1></div>
-    <div class="chips"><a class="chip ${!cat && !sale && !season && !onlyNew ? 'on' : ''}" href="#/shop">All</a>${['winter', 'summer', 'both'].map(k => `<a class="chip ${season === k ? 'on' : ''}" href="${set('season', season === k ? '' : k)}">${SEASON_LABEL[k]}</a>`).join('')}${topCats().map(x => `<a class="chip ${par && par.id === x.id ? 'on' : ''}" href="${set('cat', x.slug)}">${esc(x.name)}</a>`).join('')}<a class="chip ${onlyNew ? 'on' : ''}" href="${set('new', onlyNew ? '' : '1')}">New Arrivals</a><a class="chip ${sale ? 'on' : ''}" href="${set('sale', sale ? '' : '1')}">Sale</a></div>
-    ${par && kids(par.id).length ? `<div class="chips subchips"><a class="chip ${c.id === par.id ? 'on' : ''}" href="${set('cat', par.slug)}">All ${esc(par.name)}</a>${kids(par.id).map(x => `<a class="chip ${c.id === x.id ? 'on' : ''}" href="${set('cat', x.slug)}">${esc(x.name)}</a>`).join('')}</div>` : ''}
+    <div class="fl">Season</div><div class="chips">${[['', 'All'], ['winter', 'Winter'], ['summer', 'Summer'], ['both', 'All Season']].map(([k, l]) => `<a class="chip ${season === k ? 'on' : ''}" href="${mk({ season: k })}">${l}</a>`).join('')}</div>
+    <div class="fl">${season ? esc(SEASON_LABEL[season]) + ' &middot; choose a category' : 'Category'}</div><div class="chips"><a class="chip ${!cat && !sale && !onlyNew ? 'on' : ''}" href="${mk({ cat: '', sale: '', new: '' })}">All</a>${topCats().map(x => `<a class="chip ${par && par.id === x.id ? 'on' : ''}" href="${mk({ cat: x.slug })}">${esc(x.name)}</a>`).join('')}<a class="chip ${onlyNew ? 'on' : ''}" href="${mk({ new: onlyNew ? '' : '1' })}">New Arrivals</a><a class="chip ${sale ? 'on' : ''}" href="${mk({ sale: sale ? '' : '1' })}">Sale</a></div>
+    ${par && kids(par.id).length ? `<div class="fl">${esc(par.name)}</div><div class="chips subchips"><a class="chip ${c.id === par.id ? 'on' : ''}" href="${set('cat', par.slug)}">All ${esc(par.name)}</a>${kids(par.id).map(x => `<a class="chip ${c.id === x.id ? 'on' : ''}" href="${set('cat', x.slug)}">${esc(x.name)}</a>`).join('')}</div>` : ''}
     <div class="bar"><input id="sq" type="search" placeholder="Search products" value="${esc(q.get('q') || '')}" ${q.get('focus') ? 'autofocus' : ''}>
       <select data-nav="sort"><option value="new">Newest</option><option value="low" ${sort === 'low' ? 'selected' : ''}>Price: low to high</option><option value="high" ${sort === 'high' ? 'selected' : ''}>Price: high to low</option></select>
       <select data-nav="size"><option value="">All sizes</option>${sizes.map(z => `<option ${size === z ? 'selected' : ''}>${esc(z)}</option>`).join('')}</select>
