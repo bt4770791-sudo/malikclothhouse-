@@ -419,6 +419,19 @@ div.fly{background:linear-gradient(135deg,#D4AF37,#AA8A2E)}
 #packfx .bag-front b{font-family:'Playfair Display',serif;letter-spacing:.3em;font-size:1.05rem;color:var(--gold);padding-left:.3em}
 #packfx .bag-front small{font-size:.5rem;letter-spacing:.4em;color:#a9a9a9;padding-left:.4em}
 #packfx .bag-shine{top:0;bottom:0;left:0;width:36%;background:linear-gradient(100deg,transparent,rgba(255,241,184,.35),transparent);transform:translateX(-140%) skewX(-20deg)}
+#cartfx{position:fixed;inset:0;z-index:500;background:rgba(10,10,10,.6);backdrop-filter:blur(4px);display:grid;place-items:center;overflow:hidden;opacity:0}
+#cartfx .cxw{display:grid;justify-items:center;gap:14px;margin-top:40px}
+#cartfx p{font-family:'Playfair Display',serif;color:var(--gold);font-size:1.05rem;letter-spacing:.04em}
+#cartfx .cx{position:relative;width:240px;height:170px}
+#cartfx .cx svg{position:absolute;left:0;top:0;width:240px;height:170px;overflow:visible}
+#cartfx .cx-back{z-index:1}#cartfx .cx-front{z-index:3}
+#cartfx .wh{transform-box:fill-box;transform-origin:center;animation:wheelspin .55s linear infinite}
+@keyframes wheelspin{to{transform:rotate(-360deg)}}
+#cartfx .cx-card{position:absolute;left:80px;top:20px;width:64px;height:82px;z-index:2;border-radius:8px;overflow:hidden;border:1px solid var(--gold);background:linear-gradient(135deg,#D4AF37,#AA8A2E);display:grid;place-items:center;font-family:'Playfair Display',serif;font-size:2rem;color:#111;opacity:0}
+#cartfx .cx-card img{width:100%;height:100%;object-fit:cover}
+#cartfx .cx-rb{position:absolute;display:block;background:linear-gradient(#f0d98a,#c9a43c);box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+#cartfx .cx-rb.h{left:0;right:0;top:50%;height:8px;margin-top:-4px;transform:scaleX(0)}
+#cartfx .cx-rb.v{top:0;bottom:0;left:50%;width:8px;margin-left:-4px;transform:scaleY(0)}
 @media(max-width:600px){.pd .acts .btn[data-act=add],.pd .acts .btn[data-act=buy]{flex:1 1 calc(50% - 6px)}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}.rv{opacity:1;transform:none}.hl>span{transform:none}#intro{display:none}}
 
@@ -756,7 +769,7 @@ function drawerHtml() {
     <div><h4>${esc(i.p.name)}</h4><p class="mut" style="font-size:.82rem">${[i.size, i.color].filter(Boolean).map(esc).join(' / ')}</p><p class="gold">${money(eff(i.p))}</p>
     <div style="display:flex;align-items:center;gap:10px;margin-top:6px"><div class="qty"><button data-act="cq" data-k="${esc(i.k)}" data-d="-1" aria-label="Less">&minus;</button><span>${i.qty}</span><button data-act="cq" data-k="${esc(i.k)}" data-d="1" aria-label="More">+</button></div><button class="mut" style="font-size:.82rem;text-decoration:underline" data-act="rm" data-k="${esc(i.k)}">Remove</button></div></div></div>`).join('') : '<div class="empty" style="margin-top:20px"><h3>Your cart is empty</h3><a class="btn" href="#/shop" data-act="close">Start shopping</a></div>'}</div>
   ${L.length ? `<div class="ft"><div class="row"><span>Subtotal</span><span>${money(t.sub)}</span></div><div class="row"><span>Delivery</span><span>${t.ship ? money(t.ship) : 'Free'}</span></div><div class="row t"><span>Total</span><span>${money(t.total)}</span></div>
-  <a class="btn" style="width:100%;margin-top:12px" href="#/checkout" data-act="close">Checkout</a></div>` : ''}`;
+  <a class="btn" style="width:100%;margin-top:12px" href="#/checkout" data-act="gocheckout">Checkout</a></div>` : ''}`;
 }
 function openCart() { $('#drawer').innerHTML = drawerHtml(); $('#drawer').classList.add('open'); $('#ov').classList.add('open'); }
 function closeAll() { $('#adrawer')?.classList.remove('open'); $('#drawer')?.classList.remove('open'); $('#ov').classList.remove('open'); $('#mmenu')?.classList.remove('open'); }
@@ -938,9 +951,17 @@ document.addEventListener('click', e => {
   else if (a === 'thumb') { const p = S.prods.find(x => x.id === parse().parts[1]), sl = S.sel[p.id], im = imgsFor(p, sl.color); sl.img = Number(t.dataset.i); $('#mainimg').src = im[sl.img]; $$('.thumbs img').forEach((el, i) => el.classList.toggle('on', i == t.dataset.i)); }
   else if (a === 'zoom') t.classList.toggle('zoom');
   else if (a === 'add' || a === 'buy') {
-    const p = addSelected(id); if (!p) return;
-    if (a === 'add') flyToCart().then(() => { toast('Added to cart'); openCart(); });
-    else packThen(() => { location.hash = '#/checkout'; });
+    if (S.fx) return;
+    const p = addSelected(id, true); if (!p) return;
+    S.fx = true;
+    if (a === 'add') cartRollThen(() => { S.fx = false; badges(); bump($('[data-act=cart]')); toast('Added to cart'); openCart(); });
+    else packThen(() => { S.fx = false; badges(); location.hash = '#/checkout'; });
+  }
+  else if (a === 'gocheckout') {
+    e.preventDefault(); if (S.fx) return;
+    const L = cartLines(); if (!L.length) return;
+    S.fx = true; closeAll();
+    packThen(() => { S.fx = false; location.hash = '#/checkout'; }, coverImg(L[0].p));
   }
   else if (a === 'cq') { const i = S.cart.find(x => x.k === t.dataset.k), p = S.prods.find(x => x.id === i.pid); i.qty = Math.max(1, Math.min(p ? p.stock : 99, i.qty + Number(t.dataset.d))); saveCart(); $('#drawer').innerHTML = drawerHtml(); }
   else if (a === 'rm') { S.cart = S.cart.filter(x => x.k !== t.dataset.k); saveCart(); $('#drawer').innerHTML = drawerHtml(); }
@@ -1290,11 +1311,12 @@ document.addEventListener('change', async e => {
 
 /* ---------- add to cart and buy now animations ---------- */
 const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-function addSelected(id) {
+function addSelected(id, defer) {
   const p = S.prods.find(x => x.id === id), s = S.sel[id]; if (!p || !s) return null;
   const k = [id, s.size, s.color].join('|'), ex = S.cart.find(i => i.k === k);
   if (ex) ex.qty = Math.min(p.stock, ex.qty + s.qty); else S.cart.push({ k, pid: id, size: s.size, color: s.color, qty: s.qty });
-  saveCart(); return p;
+  if (defer) jset('mch_cart', S.cart); else saveCart();
+  return p;
 }
 function bump(btn) {
   if (btn && btn.animate) btn.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.35) rotate(-8deg)' }, { transform: 'scale(.95)' }, { transform: 'scale(1)' }], { duration: 480, easing: 'ease-out' });
@@ -1314,10 +1336,40 @@ function flyToCart() {
     { transform: `translate(${tx}px,${ty}px) scale(.1) rotate(20deg)`, opacity: .3, offset: 1 }
   ], { duration: 900, easing: 'cubic-bezier(.45,.05,.25,1)', fill: 'forwards' }).finished.then(() => { f.remove(); bump(cartBtn); }).catch(() => f.remove());
 }
-function packThen(done) {
+function cartRollThen(done) {
   const src = $('#mainimg');
   if (reduceMotion() || !document.body.animate) return done();
-  const url = src ? (src.currentSrc || src.src) : '', o = document.createElement('div'); o.id = 'packfx';
+  const url = src ? (src.currentSrc || src.src) : '', o = document.createElement('div'); o.id = 'cartfx';
+  const wheel = x => `<g class="wh"><circle cx="${x}" cy="146" r="14" fill="#111" stroke="#D4AF37" stroke-width="4"/><path d="M${x} 134v24M${x - 12} 146h24" stroke="#D4AF37" stroke-width="2"/></g>`;
+  o.innerHTML = `<div class="cxw"><div class="cx">
+    <svg class="cx-back" viewBox="0 0 240 170" aria-hidden="true"><polygon points="26,38 200,38 182,112 44,112" fill="#0c0c0c"/></svg>
+    <div class="cx-card">${url ? `<img src="${esc(url)}" alt="">` : '<b>M</b>'}<i class="cx-rb h"></i><i class="cx-rb v"></i></div>
+    <svg class="cx-front" viewBox="0 0 240 170" aria-hidden="true">
+      <polygon points="26,38 200,38 182,112 44,112" fill="none" stroke="#D4AF37" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M32 62H195M38 86H189M70 38l4 74M113 38v74M156 38l-4 74" stroke="#D4AF37" stroke-width="2.2" opacity=".85"/>
+      <path d="M200 38H222L232 14H238" stroke="#D4AF37" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M44 112L62 128H160L182 112" stroke="#AA8A2E" stroke-width="4" fill="none" stroke-linejoin="round"/>
+      ${wheel(66)}${wheel(158)}
+    </svg></div><p>Adding to your cart...</p></div>`;
+  document.body.appendChild(o);
+  const cx = $('.cx', o), card = $('.cx-card', o), rbs = $$('.cx-rb', o), W = innerWidth / 2 + 200;
+  (async () => {
+    try {
+      o.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, fill: 'forwards' });
+      await cx.animate([{ transform: `translateX(${W}px)` }, { transform: 'translateX(0)' }], { duration: 480, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'forwards' }).finished;
+      await card.animate([{ transform: 'translateY(-200px) rotate(-8deg)', opacity: 0 }, { transform: 'translateY(-140px) rotate(-4deg)', opacity: 1 }], { duration: 240, easing: 'ease-out', fill: 'forwards' }).finished;
+      await Promise.all(rbs.map(r => r.animate([{ transform: r.classList.contains('h') ? 'scaleX(0)' : 'scaleY(0)' }, { transform: 'scale(1)' }], { duration: 240, fill: 'forwards' }).finished));
+      await card.animate([{ transform: 'translateY(-140px) rotate(-4deg)' }, { transform: 'translateY(8px) rotate(0deg)' }, { transform: 'translateY(-5px)' }, { transform: 'translateY(0)' }], { duration: 420, easing: 'ease-in', fill: 'forwards' }).finished;
+      await cx.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${-W}px)` }], { duration: 640, easing: 'cubic-bezier(.6,0,.9,.4)', fill: 'forwards' }).finished;
+    } catch (e) {}
+    done();
+    o.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards' }).finished.then(() => o.remove()).catch(() => o.remove());
+  })();
+}
+function packThen(done, urlOverride) {
+  const src = $('#mainimg');
+  if (reduceMotion() || !document.body.animate) return done();
+  const url = urlOverride !== undefined ? urlOverride : (src ? (src.currentSrc || src.src) : ''), o = document.createElement('div'); o.id = 'packfx';
   const mark = S.set.logo_url ? `<img class="bag-logo" src="${esc(S.set.logo_url)}" alt="">` : LOGO_SVG;
   o.innerHTML = `<div class="pk"><div class="bag"><svg class="bag-handle" viewBox="0 0 120 70" aria-hidden="true"><path d="M26 68C26 8 94 8 94 68" fill="none" stroke="#D4AF37" stroke-width="5" stroke-linecap="round"/></svg><i class="bag-back"></i><div class="pk-clip"><div class="pk-card">${url ? `<img src="${esc(url)}" alt="">` : '<b>M</b>'}</div></div><div class="bag-front">${mark}<b>MALIK</b><small>CLOTH HOUSE</small><i class="bag-shine"></i></div></div><p id="pk-t">Packing your order...</p></div>`;
   document.body.appendChild(o);
